@@ -551,30 +551,14 @@
       }
 
       if (!token) {
-        var created = await state.client.rpc('create_household', { p_name: '我嘅屋企' });
-        if (created.error) {
-          setBanner('未能連接 Supabase 資料表：' + (created.error.message || ''), 'error', false);
-          showAppShell();
-          renderAll();
-          return;
-        }
-        state.household = created.data.household;
-        state.settings = Object.assign({}, DEFAULT_SETTINGS, created.data.settings || {});
-        saveShareToken(created.data.household.share_token, true);
-        state.client = initSupabaseClient(created.data.household.share_token);
-        state.elecRecords = [];
-        state.gasRecords = [];
-        setBanner('', '', false);
-        showAppShell();
-        renderAll();
+        showLockScreen('');
         return;
       }
 
       var res = await state.client.rpc('get_household_data', { p_share_token: token });
       if (res.error) {
-        setBanner('分享連結無效或未能連線。可於右上角設定切換示範模式。', 'error', false);
-        showAppShell();
-        renderAll();
+        saveShareToken(null);
+        showLockScreen('登入已過期或分享連結無效，請重新輸入密碼。');
         return;
       }
       state.shareToken = token;
@@ -586,9 +570,7 @@
       showAppShell();
       renderAll();
     } catch (e) {
-      setBanner('連線錯誤：' + (e.message || e), 'error', false);
-      showAppShell();
-      renderAll();
+      showLockScreen('連線錯誤：' + (e.message || e));
     }
   }
 
