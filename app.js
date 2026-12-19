@@ -1157,24 +1157,57 @@
     el.textContent = '儲存空間：' + totalRecords + ' 筆紀錄（約 ' + estDbKb + ' KB）· ' + photoPaths.length + ' 張相（約 ' + estPhotoMb + ' / 1024 MB）';
   }
 
-  function openSettingsModal() {
-    $('settingSmartMeterDate').value = state.settings.smart_meter_start_date || '2026-10-22';
-    $('settingGasRate').value = state.settings.gas_unit_rate_p === null || state.settings.gas_unit_rate_p === undefined ? '' : state.settings.gas_unit_rate_p;
-    $('settingGasStanding').value = state.settings.gas_standing_charge_p === null || state.settings.gas_standing_charge_p === undefined ? '' : state.settings.gas_standing_charge_p;
-    $('settingGasFactor').value = state.settings.gas_m3_to_kwh_factor === null || state.settings.gas_m3_to_kwh_factor === undefined ? '' : state.settings.gas_m3_to_kwh_factor;
-    renderTariffRows(state.settings.electricity_tariffs || DEFAULT_TARIFFS);
-    updateStorageMeter();
-    $('settingsModal').classList.add('open');
+  function findTariffOverlap(list, label) {
+    var sorted = (list || []).slice().sort(function (a, b) {
+      return String(a.start_date || '').localeCompare(String(b.start_date || ''));
+    });
+    for (var i = 0; i < sorted.length; i++) {
+      var cur = sorted[i];
+      if (!cur.start_date) continue;
+      if (cur.end_date && cur.end_date < cur.start_date) {
+        return label + '：結束日期 (' + cur.end_date + ') 唔可以早過開始日期 (' + cur.start_date + ')';
+      }
+      if (i > 0) {
+        var prev = sorted[i - 1];
+        var prevEnd = prev.end_date || '9999-12-31';
+        if (cur.start_date <= prevEnd) {
+          return label + '：日期期間重疊（' + prev.start_date + ' 至 ' + (prev.end_date || '至今適用') + ' 與 ' + cur.start_date + ' 起重疊）';
+        }
+      }
+    }
+    return null;
   }
 
-  function renderTariffRows(tariffs) {
-    var box = $('tariffRowsContainer');
-    box.innerHTML = (tariffs || []).map(function (t, i) {
+  function loadGasTariffsLocal() {
+    try {
+      var raw = localStorage.getItem('elec_app_gas_tariffs');
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch (e) {}
+    return [];
+  }
+
+  function saveGasTariffsLocal(list) {
+    try {
+      localStorage.setItem('elec_app_gas_tariffs', JSON.stringify(list || []));
+    } catch (e) {}
+  }
+
+  function renderTariffRowList(containerId, tariffs) {
+    var box = $(containerId);
+    if (!box) return;
+    if (!tariffs || !tariffs.length) {
+      box.innerHTML = '<p class="hint-text" style="margin:2px 0 6px;">尚未設定費率期間。</p>';
+      return;
+    }
+    box.innerHTML = tariffs.map(function (t, i) {
       return '<div class="tariff-row" data-tidx="' + i + '">' +
         '<input type="date" data-tf="start_date" value="' + (t.start_date || '') + '" aria-label="開始日期" />' +
-        '<input type="date" data-tf="end_date" value="' + (t.end_date || '') + '" aria-label="結束日期" />' +
-        '<input type="number" step="0.001" data-tf="unit_rate_p" value="' + (t.unit_rate_p !== undefined ? t.unit_rate_p : '') + '" placeholder="p/kWh" />' +
-        '<input type="number" step="0.01" data-tf="standing_charge_p" value="' + (t.standing_charge_p !== undefined ? t.standing_charge_p : '') + '" placeholder="p/日" />' +
+        '<input type="date" data-tf="end_date" value="' + (t.end_date || '') + '" placeholder="至今適用" aria-label="結束日期" />' +
+        '<input type="number" step="0.001" data-tf="unit_rate_p" value="' + (t.unit_rate_p !== undefined && t.unit_rate_p !== null ? t.unit_rate_p : '') + '" placeholder="p/kWh" />' +
+        '<input type="number" step="0.01" data-tf="standing_charge_p" value="' + (t.standing_charge_p !== undefined && t.standing_charge_p !== null ? t.standing_charge_p : '') + '" placeholder="p/日" />' +
         '<button type="button" class="btn-danger" data-del-tariff="' + i + '">✕</button>' +
       '</div>';
     }).join('');
@@ -1186,25 +1219,61 @@
     });
   }
 
-  async function saveSettings() {
-    var rows = Array.prototype.slice.call($('tariffRowsContainer').querySelectorAll('.tariff-row'));
-    var tariffs = rows.map(function (row) {
+  function openSettingsModal() {
+    $('settingSmartMeterDate').value = state.settings.smart_meter_start_date || '2026-10-22';
+    $('settingGasFactor').value = state.settings.gas_m3_to_kwh_factor === null || state.settings.gas_m3_to_kwh_factor === undefined ? '' : state.settings.gas_m3_to_kwh_factor;
+    renderTariffRowList('tariffRowsContainer', state.settings.electricity_tariffs || DEFAULT_TARIFFS);
+    var gasTariffs = state.settings.gas_tariffs || loadGasTariffsLocal();
+    renderTariffRowList('gasTariffRowsContainer', gasTariffs);
+    var errEl = $('tariffOverlapError');
+    if (errEl) { errEl.textContent = ''; errEl.classList.add('hidden'); }
+    updateStorageMeter();
+    $('settingsModal').classList.add('open');
+  }
+
+  function readTariffRows(containerId) {
+    var box = $(containerId);
+    if (!box) return [];
+    return Array.prototype.slice.call(box.querySelectorAll('.tariff-row')).map(function (row) {
+      var rateVal = row.querySelector('[data-tf="unit_rate_p"]').value;
+      var standVal = row.querySelector('[data-tf="standing_charge_p"]').value;
       return {
         start_date: row.querySelector('[data-tf="start_date"]').value || null,
         end_date: row.querySelector('[data-tf="end_date"]').value || null,
-        unit_rate_p: Number(row.querySelector('[data-tf="unit_rate_p"]').value || 0),
-        standing_charge_p: Number(row.querySelector('[data-tf="standing_charge_p"]').value || 0)
+        unit_rate_p: rateVal === '' ? null : Number(rateVal),
+        standing_charge_p: standVal === '' ? null : Number(standVal)
       };
     }).filter(function (t) { return !!t.start_date; });
+  }
+
+  async function saveSettings() {
+    var errEl = $('tariffOverlapError');
+    if (errEl) { errEl.textContent = ''; errEl.classList.add('hidden'); }
+
+    var tariffs = readTariffRows('tariffRowsContainer');
+    var gasTariffs = readTariffRows('gasTariffRowsContainer');
+
+    var overlapMsg = findTariffOverlap(tariffs, '電費費率') || findTariffOverlap(gasTariffs, '煤氣費率');
+    if (overlapMsg) {
+      if (errEl) { errEl.textContent = overlapMsg; errEl.classList.remove('hidden'); }
+      showToast(overlapMsg);
+      return;
+    }
+
+    var latestGas = gasTariffs.length
+      ? gasTariffs.slice().sort(function (a, b) { return String(b.start_date).localeCompare(String(a.start_date)); })[0]
+      : null;
 
     var newSettings = {
       electricity_tariffs: tariffs,
-      gas_unit_rate_p: $('settingGasRate').value === '' ? null : Number($('settingGasRate').value),
-      gas_standing_charge_p: $('settingGasStanding').value === '' ? null : Number($('settingGasStanding').value),
+      gas_tariffs: gasTariffs,
+      gas_unit_rate_p: latestGas ? latestGas.unit_rate_p : null,
+      gas_standing_charge_p: latestGas ? latestGas.standing_charge_p : null,
       gas_m3_to_kwh_factor: $('settingGasFactor').value === '' ? null : Number($('settingGasFactor').value),
       smart_meter_start_date: $('settingSmartMeterDate').value || '2026-10-22'
     };
 
+    saveGasTariffsLocal(gasTariffs);
     state.settings = newSettings;
     if (!state.demoMode && state.shareToken) {
       var res = await state.client.rpc('update_settings', {
@@ -1352,19 +1421,27 @@
       else loadDemoData();
     });
     $('btnExitDemo').addEventListener('click', exitDemoMode);
-    $('btnAddTariffRow').addEventListener('click', function () {
-      var box = $('tariffRowsContainer');
+    function appendTariffRow(containerId) {
+      var box = $(containerId);
+      if (!box) return;
+      var emptyHint = box.querySelector('p.hint-text');
+      if (emptyHint) emptyHint.remove();
       var div = document.createElement('div');
       div.className = 'tariff-row';
       div.innerHTML =
-        '<input type="date" data-tf="start_date" />' +
-        '<input type="date" data-tf="end_date" />' +
+        '<input type="date" data-tf="start_date" aria-label="開始日期" />' +
+        '<input type="date" data-tf="end_date" placeholder="至今適用" aria-label="結束日期" />' +
         '<input type="number" step="0.001" data-tf="unit_rate_p" placeholder="p/kWh" />' +
         '<input type="number" step="0.01" data-tf="standing_charge_p" placeholder="p/日" />' +
         '<button type="button" class="btn-danger">✕</button>';
       div.querySelector('.btn-danger').addEventListener('click', function () { div.remove(); });
       box.appendChild(div);
-    });
+    }
+
+    $('btnAddTariffRow').addEventListener('click', function () { appendTariffRow('tariffRowsContainer'); });
+    if ($('btnAddGasTariffRow')) {
+      $('btnAddGasTariffRow').addEventListener('click', function () { appendTariffRow('gasTariffRowsContainer'); });
+    }
 
     document.querySelectorAll('[data-close-modal]').forEach(function (btn) {
       btn.addEventListener('click', function () {

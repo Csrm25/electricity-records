@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#181412" />
   <title>電費每日紀錄</title>
-  <link rel="stylesheet" href="./styles.css?v=3" />
+  <link rel="stylesheet" href="./styles.css?v=5" />
 </head>
 <body>
   <!-- Password-Only Lock Screen -->
@@ -306,23 +306,27 @@
         <input id="settingSmartMeterDate" type="date" />
       </div>
 
-      <div style="margin-bottom:12px;">
+      <div style="margin-bottom:16px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-          <strong style="font-size:0.9rem;">電費費率分段 (p/kWh &amp; p/日)</strong>
-          <button id="btnAddTariffRow" class="btn-secondary" type="button" style="min-height:36px;padding:0 10px;">+ 加一段</button>
+          <strong class="accent-elec" style="font-size:0.95rem;">⚡ 電費費率期間 (p/kWh &amp; p/日)</strong>
+          <button id="btnAddTariffRow" class="btn-secondary" type="button" style="min-height:40px;padding:0 12px;">+ 加一段</button>
         </div>
         <div id="tariffRowsContainer"></div>
+        <p id="tariffPreviewExample" class="hint-text tabular" style="color:var(--text-muted);">10 kWh @ 28.391p + 61.18p = £3.45（用電費 £2.84 + 基本費 £0.61，絕唔重複計費）</p>
       </div>
 
+      <div style="margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <strong class="accent-gas" style="font-size:0.95rem;">🔥 煤氣費率期間 (p/kWh &amp; p/日)</strong>
+          <button id="btnAddGasTariffRow" class="btn-secondary" type="button" style="min-height:40px;padding:0 12px;">+ 加一段</button>
+        </div>
+        <div id="gasTariffRowsContainer"></div>
+        <p class="hint-text">結束日期留空即代表「至今適用」。如果煤氣未設定費率，可以留空唔加。</p>
+      </div>
+
+      <div id="tariffOverlapError" class="status-banner error hidden" style="margin-bottom:12px;" role="alert"></div>
+
       <div class="form-grid" style="margin-bottom:14px;">
-        <div class="form-field gas-field">
-          <label for="settingGasRate">煤氣單價 (p/kWh，預設留空)</label>
-          <input id="settingGasRate" type="number" step="0.001" min="0" placeholder="未設定" inputmode="decimal" />
-        </div>
-        <div class="form-field gas-field">
-          <label for="settingGasStanding">煤氣基本費 (p/日，預設留空)</label>
-          <input id="settingGasStanding" type="number" step="0.01" min="0" placeholder="未設定" inputmode="decimal" />
-        </div>
         <div class="form-field gas-field full">
           <label for="settingGasFactor">煤氣 m³ → kWh 換算系數（預設留空）</label>
           <input id="settingGasFactor" type="number" step="0.0001" min="0" placeholder="未設定（例如 11.2）" inputmode="decimal" />
@@ -392,6 +396,6 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./app.js?v=3"></script>
+  <script src="./app.js?v=5"></script>
 </body>
 </html>
