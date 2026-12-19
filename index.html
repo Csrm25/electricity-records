@@ -310,6 +310,11 @@
         </div>
       </div>
 
+      <div class="split-bar tabular" id="storageMeter" style="margin-bottom:12px;">
+        <span id="storageMeterText">儲存空間：載入中…</span>
+        <button id="btnCleanupOldPhotos" class="btn-secondary" type="button" style="min-height:36px;padding:0 10px;">清理 6 個月前舊相（保留文字紀錄）</button>
+      </div>
+
       <div class="form-actions">
         <button id="btnSaveSettings" class="btn-primary elec" type="button">儲存設定</button>
         <button id="btnExportCsv" class="btn-secondary" type="button">匯出完整 CSV 備份</button>
@@ -349,8 +354,12 @@
         <button class="icon-btn" type="button" data-close-modal="photoModal" aria-label="關閉">✕</button>
       </div>
       <div class="status-banner demo" style="margin-bottom:12px;">
-        <span>🔒 私隱提醒：上傳前請先遮蓋姓名、戶口號碼同信用卡號碼（只支援 JPEG / PNG，上限 5 MB）。相片會加密儲存喺私人 `meter-photos` 空間。</span>
+        <span>🔒 私隱提醒：上傳前請先遮蓋姓名、戶口號碼同信用卡號碼（上傳前會自動壓縮至最長邊 1280px JPEG 並清除 EXIF/GPS）。</span>
       </div>
+      <label style="display:flex;align-items:center;gap:10px;min-height:44px;margin-bottom:10px;font-size:0.9rem;color:var(--text);cursor:pointer;">
+        <input id="photoSkipUpload" type="checkbox" style="width:20px;height:20px;accent-color:var(--elec);" />
+        <span>確認後只儲存讀數，唔保留原圖（0 KB）</span>
+      </label>
       <div id="photoOcrStatus" class="hint-text" style="margin-bottom:10px;">準備好揀相。</div>
       <div class="form-actions">
         <button id="btnChoosePhotoFile" class="btn-primary elec" type="button">我已確認私隱，揀選相片</button>

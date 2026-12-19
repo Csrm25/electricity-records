@@ -37,6 +37,17 @@
     return Number(val).toFixed(decimals === undefined ? 2 : decimals);
   }
 
+  function sanitizeNote(note) {
+    if (note === null || note === undefined) return '';
+    return String(note).trim().slice(0, 300);
+  }
+
+  function formatBytes(bytes) {
+    var b = Number(bytes) || 0;
+    if (b >= 1024 * 1024) return (b / (1024 * 1024)).toFixed(1) + ' MB';
+    return Math.max(1, Math.round(b / 1024)) + ' KB';
+  }
+
   function getLondonToday() {
     try {
       var fmt = new Intl.DateTimeFormat('en-CA', {
@@ -354,6 +365,8 @@
     SMART_NOTE: SMART_NOTE,
     formatGBP: formatGBP,
     formatNum: formatNum,
+    sanitizeNote: sanitizeNote,
+    formatBytes: formatBytes,
     getTariffForDate: getTariffForDate,
     calculateElectricityEstimate: calculateElectricityEstimate,
     splitDailyCost: splitDailyCost,
@@ -943,7 +956,7 @@
     var usageVal = $('elecUsageKwh').value === '' ? null : Number($('elecUsageKwh').value);
     var readingVal = $('elecReadingKwh').value === '' ? null : Number($('elecReadingKwh').value);
     var totalCostVal = $('elecTotalCost').value === '' ? null : Number($('elecTotalCost').value);
-    var note = $('elecNote').value.trim();
+    var note = sanitizeNote($('elecNote').value);
 
     // Derive usage from previous meter reading if usage blank
     if (usageVal === null && readingVal !== null) {
@@ -1027,7 +1040,7 @@
     var usageM3 = $('gasUsageM3').value === '' ? null : Number($('gasUsageM3').value);
     var readingM3 = $('gasReadingM3').value === '' ? null : Number($('gasReadingM3').value);
     var totalCostVal = $('gasTotalCost').value === '' ? null : Number($('gasTotalCost').value);
-    var note = $('gasNote').value.trim();
+    var note = sanitizeNote($('gasNote').value);
 
     if (usageM3 === null && readingM3 !== null) {
       var prev = state.gasRecords
@@ -1090,12 +1103,26 @@
   }
 
   // ---- Settings Modal ----
+  function updateStorageMeter() {
+    var el = $('storageMeterText');
+    if (!el) return;
+    var totalRecords = state.elecRecords.length + state.gasRecords.length;
+    var estDbKb = Math.max(1, Math.round(totalRecords * 0.4));
+    var photoPaths = [];
+    state.elecRecords.concat(state.gasRecords).forEach(function (r) {
+      if (r.photo_path) photoPaths.push(r.photo_path);
+    });
+    var estPhotoMb = ((photoPaths.length * 0.18)).toFixed(1);
+    el.textContent = '儲存空間：' + totalRecords + ' 筆紀錄（約 ' + estDbKb + ' KB）· ' + photoPaths.length + ' 張相（約 ' + estPhotoMb + ' / 1024 MB）';
+  }
+
   function openSettingsModal() {
     $('settingSmartMeterDate').value = state.settings.smart_meter_start_date || '2026-10-22';
     $('settingGasRate').value = state.settings.gas_unit_rate_p === null || state.settings.gas_unit_rate_p === undefined ? '' : state.settings.gas_unit_rate_p;
     $('settingGasStanding').value = state.settings.gas_standing_charge_p === null || state.settings.gas_standing_charge_p === undefined ? '' : state.settings.gas_standing_charge_p;
     $('settingGasFactor').value = state.settings.gas_m3_to_kwh_factor === null || state.settings.gas_m3_to_kwh_factor === undefined ? '' : state.settings.gas_m3_to_kwh_factor;
     renderTariffRows(state.settings.electricity_tariffs || DEFAULT_TARIFFS);
+    updateStorageMeter();
     $('settingsModal').classList.add('open');
   }
 
@@ -1295,7 +1322,11 @@
         $('elecFormCard').scrollIntoView({ behavior: 'smooth' });
       } else if (delId) {
         if (!confirm('確定要刪除呢筆電費紀錄？')) return;
+        var recToDel = state.elecRecords.find(function (x) { return x.id === delId; });
         if (!state.demoMode && state.shareToken) {
+          if (recToDel && recToDel.photo_path) {
+            await state.client.storage.from('meter-photos').remove([recToDel.photo_path]);
+          }
           var res = await state.client.rpc('delete_electricity_record', { p_share_token: state.shareToken, p_id: delId });
           if (res.error) { showToast('刪除失敗'); return; }
         }
@@ -1323,7 +1354,11 @@
         $('gasFormCard').scrollIntoView({ behavior: 'smooth' });
       } else if (delId) {
         if (!confirm('確定要刪除呢筆煤氣紀錄？')) return;
+        var recToDelG = state.gasRecords.find(function (x) { return x.id === delId; });
         if (!state.demoMode && state.shareToken) {
+          if (recToDelG && recToDelG.photo_path) {
+            await state.client.storage.from('meter-photos').remove([recToDelG.photo_path]);
+          }
           var res = await state.client.rpc('delete_gas_record', { p_share_token: state.shareToken, p_id: delId });
           if (res.error) { showToast('刪除失敗'); return; }
         }
@@ -1386,6 +1421,59 @@
       showToast('匯入完成：電 +' + eRes.added + ' / 煤 +' + gRes.added);
     });
 
+    // Client-side JPEG compression (max 1280px longest edge, quality 0.72, strips EXIF/GPS)
+    function compressPhotoToJpeg(file, maxEdge, quality) {
+      return new Promise(function (resolve, reject) {
+        var img = new Image();
+        var objUrl = URL.createObjectURL(file);
+        img.onload = function () {
+          URL.revokeObjectURL(objUrl);
+          var w = img.naturalWidth || img.width;
+          var h = img.naturalHeight || img.height;
+          var scale = Math.min(1, maxEdge / Math.max(w, h));
+          var cw = Math.max(1, Math.round(w * scale));
+          var ch = Math.max(1, Math.round(h * scale));
+          var canvas = document.createElement('canvas');
+          canvas.width = cw;
+          canvas.height = ch;
+          var ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, cw, ch);
+          canvas.toBlob(function (blob) {
+            if (!blob) reject(new Error('壓縮失敗'));
+            else resolve(blob);
+          }, 'image/jpeg', quality);
+        };
+        img.onerror = function () {
+          URL.revokeObjectURL(objUrl);
+          reject(new Error('未能讀取相片'));
+        };
+        img.src = objUrl;
+      });
+    }
+
+    // Cleanup 6-month-old photos while keeping text records
+    $('btnCleanupOldPhotos').addEventListener('click', async function () {
+      var cutoff = new Date(getLondonToday() + 'T12:00:00Z');
+      cutoff.setUTCMonth(cutoff.getUTCMonth() - 6);
+      var cutoffStr = cutoff.toISOString().slice(0, 10);
+      var oldPaths = [];
+      state.elecRecords.concat(state.gasRecords).forEach(function (r) {
+        if (r.photo_path && r.date < cutoffStr) oldPaths.push(r.photo_path);
+      });
+      if (!oldPaths.length) {
+        showToast('冇 6 個月前嘅舊相需要清理');
+        return;
+      }
+      if (!confirm('確定要清理 ' + oldPaths.length + ' 張 6 個月前（' + cutoffStr + ' 之前）嘅舊相？文字紀錄會保留。')) return;
+      if (!state.demoMode && state.shareToken) {
+        await state.client.storage.from('meter-photos').remove(oldPaths);
+      }
+      state.elecRecords.forEach(function (r) { if (r.photo_path && r.date < cutoffStr) r.photo_path = null; });
+      state.gasRecords.forEach(function (r) { if (r.photo_path && r.date < cutoffStr) r.photo_path = null; });
+      updateStorageMeter();
+      showToast('已清理 ' + oldPaths.length + ' 張舊相');
+    });
+
     // Photo upload (private meter-photos bucket with privacy reminder)
     $('btnElecPhoto').addEventListener('click', function () { state.pendingPhotoTarget = 'electricity'; $('photoModal').classList.add('open'); });
     $('btnGasPhoto').addEventListener('click', function () { state.pendingPhotoTarget = 'gas'; $('photoModal').classList.add('open'); });
@@ -1398,19 +1486,29 @@
         $('photoOcrStatus').textContent = '只支援 JPEG/PNG，而且上限 5 MB。';
         return;
       }
-      $('photoOcrStatus').textContent = '正在處理相片…';
-      if (!state.demoMode && state.shareToken && state.household && state.household.id) {
-        var ext = file.type === 'image/png' ? 'png' : 'jpg';
-        var path = state.household.id + '/' + state.pendingPhotoTarget + '-' + Date.now() + '.' + ext;
-        var up = await state.client.storage.from('meter-photos').upload(path, file, { contentType: file.type });
-        if (up.error) {
-          $('photoOcrStatus').textContent = '上傳失敗：' + up.error.message;
-          return;
-        }
+      var skipUpload = $('photoSkipUpload') && $('photoSkipUpload').checked;
+      if (skipUpload) {
+        $('photoOcrStatus').textContent = '已選擇唔保留原圖（0 KB 已上傳）。請核對下方表單數值並撳「儲存」。';
+        showToast('唔保留原圖（0 KB）');
+        return;
       }
-      $('photoOcrStatus').textContent = '相片已準備好！請核對下方表單數值並撳「儲存」。';
-      $('photoModal').classList.remove('open');
-      showToast('相片已上傳至私人空間');
+      try {
+        $('photoOcrStatus').textContent = '正在壓縮相片（最長邊 1280px，清除 EXIF/GPS）…';
+        var compressed = await compressPhotoToJpeg(file, 1280, 0.72);
+        var sizeMsg = formatBytes(file.size) + ' → ' + formatBytes(compressed.size);
+        if (!state.demoMode && state.shareToken && state.household && state.household.id) {
+          var path = state.household.id + '/' + state.pendingPhotoTarget + '-' + Date.now() + '.jpg';
+          var up = await state.client.storage.from('meter-photos').upload(path, compressed, { contentType: 'image/jpeg' });
+          if (up.error) {
+            $('photoOcrStatus').textContent = '上傳失敗：' + up.error.message;
+            return;
+          }
+        }
+        $('photoOcrStatus').textContent = '壓縮完成：' + sizeMsg + '。請核對下方表單數值並撳「儲存」。';
+        showToast('已壓縮並上傳：' + sizeMsg);
+      } catch (err) {
+        $('photoOcrStatus').textContent = '處理失敗：' + (err.message || err);
+      }
     });
   }
 

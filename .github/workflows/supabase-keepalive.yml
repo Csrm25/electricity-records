@@ -2,17 +2,26 @@ name: Supabase Keepalive
 
 on:
   schedule:
-    - cron: '0 9 */5 * *'
+    - cron: '0 9 */4 * *'
   workflow_dispatch:
 
 jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - name: Lightweight read ping via publishable key
+      - name: Lightweight keepalive ping via publishable key
         run: |
-          curl -sf -X POST "https://bjovqfpsqedpbwhzbkkg.supabase.co/rest/v1/rpc/keepalive_ping" \
+          set -euo pipefail
+          HTTP_STATUS=$(curl -sS -o /tmp/ping_body.json -w "%{http_code}" -X POST \
+            "https://bjovqfpsqedpbwhzbkkg.supabase.co/rest/v1/rpc/keepalive_ping" \
             -H "apikey: sb_publishable_J6olQshZNdLX3QjZo3IcrQ_O_4EbZZs" \
             -H "Authorization: Bearer sb_publishable_J6olQshZNdLX3QjZo3IcrQ_O_4EbZZs" \
             -H "Content-Type: application/json" \
-            -d '{}'
+            -d '{}')
+          echo "HTTP status: $HTTP_STATUS"
+          cat /tmp/ping_body.json || true
+          echo ""
+          if [ "$HTTP_STATUS" -lt 200 ] || [ "$HTTP_STATUS" -ge 300 ]; then
+            echo "::error::Supabase keepalive ping failed with HTTP $HTTP_STATUS"
+            exit 1
+          fi

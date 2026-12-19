@@ -107,4 +107,12 @@ test('Gas kWh vs m3 separation with/without conversion factor', () => {
   assert.equal(m3WithFactor.needs_factor_prompt, false);
 });
 
+// 5. Storage hygiene: sanitizeNote 300-char cap & formatBytes
+test('Note 300-char cap and byte size formatting', () => {
+  const longNote = '  ' + 'a'.repeat(350) + '  ';
+  assert.equal(core.sanitizeNote(longNote).length, 300);
+  assert.equal(core.formatBytes(4.2 * 1024 * 1024), '4.2 MB');
+  assert.equal(core.formatBytes(165 * 1024), '165 KB');
+});
+
 console.log(`\nAll ${passed} tests passed.`);
