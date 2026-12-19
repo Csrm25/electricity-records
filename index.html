@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#181412" />
+  <title>電費每日紀錄</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="brand">
+        <span aria-hidden="true" style="font-size:1.35rem;">⚡</span>
+        <h1>電費每日紀錄</h1>
+      </div>
+      <div class="header-actions">
+        <button id="btnShareLink" class="icon-btn" type="button" aria-label="複製分享連結">
+          <span aria-hidden="true">🔗</span>
+          <span>分享</span>
+        </button>
+        <button id="btnOpenSettings" class="icon-btn" type="button" aria-label="設定與備份">
+          <span aria-hidden="true">⚙️</span>
+          <span>設定</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Status / Demo Banner -->
+    <div id="statusBanner" class="status-banner hidden" role="status">
+      <span id="statusBannerText"></span>
+      <button id="btnExitDemo" class="btn-secondary hidden" type="button" style="min-height:36px;padding:0 10px;">退出示範</button>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="tab-bar" role="tablist" aria-label="分頁切換">
+      <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-tab="electricity">
+        <span aria-hidden="true">⚡</span><span>電費</span>
+      </button>
+      <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="gas">
+        <span aria-hidden="true">🔥</span><span>煤氣</span>
+      </button>
+      <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="overview">
+        <span aria-hidden="true">📊</span><span>總覽</span>
+      </button>
+    </nav>
+
+    <!-- Month Selector -->
+    <div class="month-bar" aria-label="月份選擇">
+      <button id="btnPrevMonth" class="month-btn" type="button" aria-label="上一個月">◀ 上月</button>
+      <div id="currentMonthLabel" class="month-label tabular">2026年12月</div>
+      <div style="display:flex;gap:6px;">
+        <button id="btnThisMonth" class="month-btn" type="button" aria-label="返回本月">本月</button>
+        <button id="btnNextMonth" class="month-btn" type="button" aria-label="下一個月">下月 ▶</button>
+      </div>
+    </div>
+
+    <!-- TAB 1: ELECTRICITY -->
+    <section id="tabElectricity" role="tabpanel">
+      <div class="card">
+        <div class="card-title-row">
+          <h2 class="card-title accent-elec"><span>⚡</span> 本月用電總覽</h2>
+          <button class="btn-secondary" type="button" data-scroll-form="elecFormCard" style="min-height:38px;padding:0 12px;">+ 新增紀錄</button>
+        </div>
+        <div class="kpi-grid cols-3" id="elecKpis"></div>
+        <div class="split-bar tabular" id="elecSplitBar"></div>
+      </div>
+
+      <!-- Electricity 30-day Chart -->
+      <div class="card">
+        <div class="card-title-row">
+          <h2 class="card-title">近 30 日電費走勢</h2>
+        </div>
+        <div class="chart-controls">
+          <div class="pill-group" role="group" aria-label="圖表類型">
+            <button class="pill-btn active" type="button" data-chart="elec" data-kind="line">折線曲線</button>
+            <button class="pill-btn" type="button" data-chart="elec" data-kind="bar">柱狀圖</button>
+          </div>
+          <div class="pill-group" role="group" aria-label="數據指標">
+            <button class="pill-btn active" type="button" data-chart="elec" data-metric="cost">金額 (£)</button>
+            <button class="pill-btn" type="button" data-chart="elec" data-metric="usage">用量 (kWh)</button>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <svg id="elecChartSvg" class="chart-svg" viewBox="0 0 600 220" preserveAspectRatio="none" aria-label="電費近30日圖表"></svg>
+          <div id="elecChartTooltip" class="chart-tooltip tabular">撳或移去圖表上面嘅點，睇返當日用量同收費明細。</div>
+        </div>
+      </div>
+
+      <!-- Electricity Quick Input Form -->
+      <div class="card" id="elecFormCard">
+        <div class="card-title-row">
+          <h2 class="card-title accent-elec">＋ 新增 / 更新電費紀錄</h2>
+          <span id="elecEditingBadge" class="badge warn hidden">編輯中</span>
+        </div>
+        <form id="elecForm" novalidate>
+          <input type="hidden" id="elecEditId" />
+          <div class="form-grid">
+            <div class="form-field">
+              <label for="elecDate">日期</label>
+              <input id="elecDate" type="date" required />
+            </div>
+            <div class="form-field">
+              <label for="elecUsageKwh">用電量 (kWh，選填)</label>
+              <input id="elecUsageKwh" type="number" step="0.01" min="0" placeholder="例如 10.0" inputmode="decimal" />
+            </div>
+            <div class="form-field">
+              <label for="elecReadingKwh">電錶讀數 (kWh，選填)</label>
+              <input id="elecReadingKwh" type="number" step="0.01" min="0" placeholder="自動計差額" inputmode="decimal" />
+            </div>
+            <div class="form-field">
+              <label for="elecTotalCost">總收費 (£，已包基本費，選填)</label>
+              <input id="elecTotalCost" type="number" step="0.01" min="0" placeholder="留空可估算" inputmode="decimal" />
+            </div>
+            <div class="form-field full">
+              <label for="elecNote">備註（選填）</label>
+              <input id="elecNote" type="text" placeholder="例如 Smart meter 準確紀錄" />
+            </div>
+          </div>
+          <p class="hint-text">如果只填電錶讀數，系統會自動用上一筆讀數計返 kWh；如果填咗 kWh 但留空金額，會按電費率自動估算（標記為「估算」）。</p>
+          <div class="form-actions">
+            <button class="btn-primary elec" type="submit">儲存電費紀錄</button>
+            <button id="elecCancelEdit" class="btn-secondary hidden" type="button">取消編輯</button>
+            <button class="btn-secondary" type="button" id="btnElecCsv">匯入 CSV</button>
+            <button class="btn-secondary" type="button" id="btnElecPhoto">上傳錶相/賬單</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Latest Reading & History -->
+      <div class="card">
+        <div class="card-title-row">
+          <h2 class="card-title">電費紀錄明細</h2>
+          <span id="elecLatestSummary" class="hint-text" style="margin:0;"></span>
+        </div>
+        <div id="elecHistoryList" class="history-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: GAS -->
+    <section id="tabGas" class="hidden" role="tabpanel">
+      <div class="card">
+        <div class="card-title-row">
+          <h2 class="card-title accent-gas"><span>🔥</span> 本月煤氣總覽</h2>
+          <button class="btn-secondary" type="button" data-scroll-form="gasFormCard" style="min-height:38px;padding:0 12px;">+ 新增紀錄</button>
+        </div>
+        <div class="kpi-grid cols-3" id="gasKpis"></div>
+        <div class="split-bar tabular" id="gasSplitBar"></div>
+      </div>
+
+      <!-- Gas 30-day Chart -->
+      <div class="card">
+        <div class="card-title-row">
+          <h2 class="card-title">近 30 日煤氣走勢</h2>
+        </div>
+        <div class="chart-controls">
+          <div class="pill-group" role="group" aria-label="圖表類型">
+            <button class="pill-btn active" type="button" data-chart="gas" data-kind="line">折線曲線</button>
+            <button class="pill-btn" type="button" data-chart="gas" data-kind="bar">柱狀圖</button>
+          </div>
+          <div class="pill-group" role="group" aria-label="數據指標">
+            <button class="pill-btn active" type="button" data-chart="gas" data-metric="cost">金額 (£)</button>
+            <button class="pill-btn" type="button" data-chart="gas" data-metric="usage">用量 (kWh)</button>
+            <button class="pill-btn" type="button" data-chart="gas" data-metric="m3">用量 (m³)</button>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <svg id="gasChartSvg" class="chart-svg" viewBox="0 0 600 220" preserveAspectRatio="none" aria-label="煤氣近30日圖表"></svg>
+          <div id="gasChartTooltip" class="chart-tooltip tabular">撳或移去圖表上面嘅點，睇返當日煤氣用量同收費明細。</div>
+        </div>
+      </div>
+
+      <!-- Gas Quick Input Form -->
+      <div class="card" id="gasFormCard">
+        <div class="card-title-row">
+          <h2 class="card-title accent-gas">＋ 新增 / 更新煤氣紀錄</h2>
+          <span id="gasEditingBadge" class="badge warn hidden">編輯中</span>
+        </div>
+        <form id="gasForm" novalidate>
+          <input type="hidden" id="gasEditId" />
+          <div class="form-grid">
+            <div class="form-field gas-field">
+              <label for="gasDate">日期</label>
+              <input id="gasDate" type="date" required />
+            </div>
+            <div class="form-field gas-field">
+              <label for="gasUsageKwh">用氣量 (kWh，選填)</label>
+              <input id="gasUsageKwh" type="number" step="0.01" min="0" placeholder="CSV 或賬單 kWh" inputmode="decimal" />
+            </div>
+            <div class="form-field gas-field">
+              <label for="gasUsageM3">用氣量 (m³，選填，獨立儲存)</label>
+              <input id="gasUsageM3" type="number" step="0.01" min="0" placeholder="唔會混同 kWh" inputmode="decimal" />
+            </div>
+            <div class="form-field gas-field">
+              <label for="gasReadingM3">煤氣錶讀數 (m³，選填)</label>
+              <input id="gasReadingM3" type="number" step="0.01" min="0" placeholder="自動計 m³ 差額" inputmode="decimal" />
+            </div>
+            <div class="form-field gas-field">
+              <label for="gasTotalCost">總收費 (£，已包基本費，選填)</label>
+              <input id="gasTotalCost" type="number" step="0.01" min="0" placeholder="留空可估算" inputmode="decimal" />
+            </div>
+            <div class="form-field gas-field">
+              <label for="gasNote">備註（選填）</label>
+              <input id="gasNote" type="text" placeholder="備註" />
+            </div>
+          </div>
+          <p class="hint-text" id="gasFactorHint">kWh 同 m³ 分開儲存；如果有設 m³→kWh 換算系數，系統會額外顯示約計 kWh。</p>
+          <div class="form-actions">
+            <button class="btn-primary gas" type="submit">儲存煤氣紀錄</button>
+            <button id="gasCancelEdit" class="btn-secondary hidden" type="button">取消編輯</button>
+            <button class="btn-secondary" type="button" id="btnGasCsv">匯入 CSV</button>
+            <button class="btn-secondary" type="button" id="btnGasPhoto">上傳錶相/賬單</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Gas History -->
+      <div class="card">
+        <div class="card-title-row">
+          <h2 class="card-title">煤氣紀錄明細</h2>
+          <span id="gasLatestSummary" class="hint-text" style="margin:0;"></span>
+        </div>
+        <div id="gasHistoryList" class="history-list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: OVERVIEW -->
+    <section id="tabOverview" class="hidden" role="tabpanel">
+      <div class="card">
+        <div class="card-title-row">
+          <h2 class="card-title"><span>📊</span> 本月電＋煤氣總覽</h2>
+          <span id="overviewMomBadge" class="badge"></span>
+        </div>
+        <div class="kpi-grid cols-3" id="overviewKpis"></div>
+        <div class="split-bar tabular" id="overviewSplitBar"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title-row">
+          <h2 class="card-title">近 30 日電費 vs 煤氣</h2>
+        </div>
+        <div class="chart-controls">
+          <div class="pill-group" role="group" aria-label="圖表類型">
+            <button class="pill-btn active" type="button" data-chart="overview" data-kind="bar">柱狀圖 (堆疊)</button>
+            <button class="pill-btn" type="button" data-chart="overview" data-kind="line">折線曲線 (雙線)</button>
+          </div>
+          <div class="pill-group" role="group" aria-label="數據指標">
+            <button class="pill-btn active" type="button" data-chart="overview" data-metric="cost">金額 (£)</button>
+            <button class="pill-btn" type="button" data-chart="overview" data-metric="usage">用量 (kWh)</button>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <svg id="overviewChartSvg" class="chart-svg" viewBox="0 0 600 220" preserveAspectRatio="none" aria-label="電費與煤氣對比圖表"></svg>
+          <div class="chart-legend">
+            <span><i class="legend-dot" style="background:var(--elec);"></i>電費</span>
+            <span><i class="legend-dot" style="background:var(--gas);"></i>煤氣</span>
+          </div>
+          <div id="overviewChartTooltip" class="chart-tooltip tabular">撳或移去圖表上面嘅位置，睇返當日電費同煤氣總數。</div>
+        </div>
+      </div>
+
+      <!-- Collapsed-by-default segmented calculation at VERY BOTTOM -->
+      <details class="segmented" id="segmentedDetails">
+        <summary>
+          <span>分段計算 · 撳嚟展開</span>
+          <span aria-hidden="true">▾</span>
+        </summary>
+        <div id="segmentedList"></div>
+      </details>
+    </section>
+  </div>
+
+  <!-- Hidden file inputs -->
+  <input id="csvFileInput" type="file" accept=".csv,text/csv" class="hidden" />
+  <input id="photoFileInput" type="file" accept="image/jpeg,image/png" class="hidden" />
+
+  <!-- Settings & Backup Modal -->
+  <div id="settingsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="settingsModalTitle">⚙️ 設定、費率與備份</h2>
+        <button class="icon-btn" type="button" data-close-modal="settingsModal" aria-label="關閉">✕</button>
+      </div>
+      <div class="form-field" style="margin-bottom:12px;">
+        <label for="settingSmartMeterDate">Smart Meter 開始日期</label>
+        <input id="settingSmartMeterDate" type="date" />
+      </div>
+
+      <div style="margin-bottom:12px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <strong style="font-size:0.9rem;">電費費率分段 (p/kWh &amp; p/日)</strong>
+          <button id="btnAddTariffRow" class="btn-secondary" type="button" style="min-height:36px;padding:0 10px;">+ 加一段</button>
+        </div>
+        <div id="tariffRowsContainer"></div>
+      </div>
+
+      <div class="form-grid" style="margin-bottom:14px;">
+        <div class="form-field gas-field">
+          <label for="settingGasRate">煤氣單價 (p/kWh，預設留空)</label>
+          <input id="settingGasRate" type="number" step="0.001" min="0" placeholder="未設定" inputmode="decimal" />
+        </div>
+        <div class="form-field gas-field">
+          <label for="settingGasStanding">煤氣基本費 (p/日，預設留空)</label>
+          <input id="settingGasStanding" type="number" step="0.01" min="0" placeholder="未設定" inputmode="decimal" />
+        </div>
+        <div class="form-field gas-field full">
+          <label for="settingGasFactor">煤氣 m³ → kWh 換算系數（預設留空）</label>
+          <input id="settingGasFactor" type="number" step="0.0001" min="0" placeholder="未設定（例如 11.2）" inputmode="decimal" />
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button id="btnSaveSettings" class="btn-primary elec" type="button">儲存設定</button>
+        <button id="btnExportCsv" class="btn-secondary" type="button">匯出完整 CSV 備份</button>
+        <button id="btnToggleDemo" class="btn-secondary" type="button">切換本地示範模式</button>
+      </div>
+      <p class="hint-text">示範模式只會喺你部機嘅瀏覽器入面顯示假數據，絕對唔會寫入 Supabase 資料庫。</p>
+    </div>
+  </div>
+
+  <!-- CSV Preview Modal -->
+  <div id="csvModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="csvModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="csvModalTitle">匯入 CSV 預覽</h2>
+        <button class="icon-btn" type="button" data-close-modal="csvModal" aria-label="關閉">✕</button>
+      </div>
+      <div id="csvPreviewBody"></div>
+      <div class="form-field" style="margin-top:12px;">
+        <label for="csvConflictMode">如遇相同日期衝突</label>
+        <select id="csvConflictMode">
+          <option value="skip">跳過舊紀錄（保留現有）</option>
+          <option value="overwrite">覆蓋現有紀錄</option>
+        </select>
+      </div>
+      <div class="form-actions">
+        <button id="btnConfirmCsvImport" class="btn-primary elec" type="button">確認匯入</button>
+        <button class="btn-secondary" type="button" data-close-modal="csvModal">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Photo Privacy Reminder & Upload Modal -->
+  <div id="photoModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="photoModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="photoModalTitle">上傳錶相 / 賬單</h2>
+        <button class="icon-btn" type="button" data-close-modal="photoModal" aria-label="關閉">✕</button>
+      </div>
+      <div class="status-banner demo" style="margin-bottom:12px;">
+        <span>🔒 私隱提醒：上傳前請先遮蓋姓名、戶口號碼同信用卡號碼（只支援 JPEG / PNG，上限 5 MB）。相片會加密儲存喺私人 `meter-photos` 空間。</span>
+      </div>
+      <div id="photoOcrStatus" class="hint-text" style="margin-bottom:10px;">準備好揀相。</div>
+      <div class="form-actions">
+        <button id="btnChoosePhotoFile" class="btn-primary elec" type="button">我已確認私隱，揀選相片</button>
+        <button class="btn-secondary" type="button" data-close-modal="photoModal">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
