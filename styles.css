@@ -923,11 +923,59 @@ details.segmented summary::-webkit-details-marker {
   .app-header,
   .tab-bar,
   .pill-group,
-  .lock-card {
+  .lock-card,
+  [data-liquid-glass] {
     background: rgba(34, 29, 26, 0.94);
   }
   .modal {
     background: rgba(34, 29, 26, 0.98);
   }
 }
+
+/* 3-Layer Progressive Apple Liquid Glass ([data-liquid-glass]) */
+[data-liquid-glass] {
+  position: relative;
+  overflow: hidden;
+  -webkit-backdrop-filter: blur(16px) saturate(180%) brightness(1.06);
+  backdrop-filter: blur(16px) saturate(180%) brightness(1.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 1px 0 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+    0 10px 28px rgba(0, 0, 0, 0.34);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease;
+}
+
+[data-liquid-glass]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--lg-sheen-o, 0);
+  background: radial-gradient(
+    240px circle at var(--lg-mx, 50%) var(--lg-my, 50%),
+    rgba(255, 255, 255, 0.12),
+    transparent 65%
+  );
+  transition: opacity 0.25s ease;
+  border-radius: inherit;
+}
+
+[data-liquid-glass]:active {
+  transform: scale(0.992) translateY(0.5px);
+}
+
+@media (prefers-contrast: more) {
+  [data-liquid-glass],
+  .app-header,
+  .tab-bar,
+  .pill-group,
+  .lock-card,
+  .modal {
+    background: rgba(28, 24, 21, 0.96);
+    border-color: rgba(255, 255, 255, 0.32);
+  }
+}
+
 

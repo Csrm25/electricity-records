@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#181412" />
   <title>電費每日紀錄</title>
-  <link rel="stylesheet" href="./styles.css?v=4" />
+  <link rel="stylesheet" href="./styles.css?v=5" />
 </head>
 <body>
   <!-- Password-Only Lock Screen -->
   <div id="lockScreen" class="lock-screen">
-    <form id="lockForm" class="lock-card" novalidate>
+    <form id="lockForm" class="lock-card" data-liquid-glass novalidate>
       <div class="lock-icon" aria-hidden="true">⚡</div>
       <h1>電費每日紀錄</h1>
       <p class="lock-sub">輸入密碼解鎖你嘅紀錄</p>
@@ -30,7 +30,7 @@
 
   <div id="appShell" class="app-shell hidden">
     <!-- Header -->
-    <header class="app-header">
+    <header class="app-header" data-liquid-glass>
       <div class="brand">
         <span aria-hidden="true" style="font-size:1.35rem;">⚡</span>
         <h1>電費每日紀錄</h1>
@@ -54,7 +54,7 @@
     </div>
 
     <!-- Navigation Tabs -->
-    <nav class="tab-bar" role="tablist" aria-label="分頁切換">
+    <nav class="tab-bar" data-liquid-glass role="tablist" aria-label="分頁切換">
       <button class="tab-btn active" type="button" role="tab" aria-selected="true" data-tab="electricity">
         <span aria-hidden="true">⚡</span><span>電費</span>
       </button>
@@ -93,11 +93,11 @@
           <h2 class="card-title">近 30 日電費走勢</h2>
         </div>
         <div class="chart-controls">
-          <div class="pill-group" role="group" aria-label="圖表類型">
+          <div class="pill-group" data-liquid-glass role="group" aria-label="圖表類型">
             <button class="pill-btn active" type="button" data-chart="elec" data-kind="line">折線曲線</button>
             <button class="pill-btn" type="button" data-chart="elec" data-kind="bar">柱狀圖</button>
           </div>
-          <div class="pill-group" role="group" aria-label="數據指標">
+          <div class="pill-group" data-liquid-glass role="group" aria-label="數據指標">
             <button class="pill-btn active" type="button" data-chart="elec" data-metric="cost">金額 (£)</button>
             <button class="pill-btn" type="button" data-chart="elec" data-metric="usage">用量 (kWh)</button>
           </div>
@@ -175,11 +175,11 @@
           <h2 class="card-title">近 30 日煤氣走勢</h2>
         </div>
         <div class="chart-controls">
-          <div class="pill-group" role="group" aria-label="圖表類型">
+          <div class="pill-group" data-liquid-glass role="group" aria-label="圖表類型">
             <button class="pill-btn active" type="button" data-chart="gas" data-kind="line">折線曲線</button>
             <button class="pill-btn" type="button" data-chart="gas" data-kind="bar">柱狀圖</button>
           </div>
-          <div class="pill-group" role="group" aria-label="數據指標">
+          <div class="pill-group" data-liquid-glass role="group" aria-label="數據指標">
             <button class="pill-btn active" type="button" data-chart="gas" data-metric="cost">金額 (£)</button>
             <button class="pill-btn" type="button" data-chart="gas" data-metric="usage">用量 (kWh)</button>
             <button class="pill-btn" type="button" data-chart="gas" data-metric="m3">用量 (m³)</button>
@@ -261,11 +261,11 @@
           <h2 class="card-title">近 30 日電費 vs 煤氣</h2>
         </div>
         <div class="chart-controls">
-          <div class="pill-group" role="group" aria-label="圖表類型">
+          <div class="pill-group" data-liquid-glass role="group" aria-label="圖表類型">
             <button class="pill-btn active" type="button" data-chart="overview" data-kind="bar">柱狀圖 (堆疊)</button>
             <button class="pill-btn" type="button" data-chart="overview" data-kind="line">折線曲線 (雙線)</button>
           </div>
-          <div class="pill-group" role="group" aria-label="數據指標">
+          <div class="pill-group" data-liquid-glass role="group" aria-label="數據指標">
             <button class="pill-btn active" type="button" data-chart="overview" data-metric="cost">金額 (£)</button>
             <button class="pill-btn" type="button" data-chart="overview" data-metric="usage">用量 (kWh)</button>
           </div>
@@ -297,7 +297,7 @@
 
   <!-- Settings & Backup Modal -->
   <div id="settingsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
-    <div class="modal">
+    <div class="modal" data-liquid-glass>
       <div class="modal-header">
         <h2 id="settingsModalTitle">⚙️ 設定、費率與備份</h2>
         <button class="icon-btn" type="button" data-close-modal="settingsModal" aria-label="關閉">✕</button>
@@ -356,7 +356,7 @@
 
   <!-- CSV Preview Modal -->
   <div id="csvModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="csvModalTitle">
-    <div class="modal">
+    <div class="modal" data-liquid-glass>
       <div class="modal-header">
         <h2 id="csvModalTitle">匯入 CSV 預覽</h2>
         <button class="icon-btn" type="button" data-close-modal="csvModal" aria-label="關閉">✕</button>
@@ -379,7 +379,7 @@
 
   <!-- Photo Privacy Reminder & Upload Modal -->
   <div id="photoModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="photoModalTitle">
-    <div class="modal">
+    <div class="modal" data-liquid-glass>
       <div class="modal-header">
         <h2 id="photoModalTitle">上傳錶相 / 賬單</h2>
         <button class="icon-btn" type="button" data-close-modal="photoModal" aria-label="關閉">✕</button>
@@ -402,6 +402,7 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./app.js?v=4"></script>
+  <script src="./liquid-glass.js?v=5"></script>
+  <script src="./app.js?v=5"></script>
 </body>
 </html>
