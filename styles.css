@@ -11,8 +11,8 @@
   --glass-blur: blur(20px) saturate(160%);
 
   --text: #f5efe6;
-  --text-muted: #b8aa9d;
-  --text-dim: #8a7c70;
+  --text-muted: #c2b4a6;
+  --text-dim: #a49688;
 
   --elec: #f59e0b;
   --elec-soft: rgba(245, 158, 11, 0.16);
@@ -45,8 +45,10 @@ html, body {
   overflow-x: hidden;
   background-color: var(--bg);
   background-image:
-    radial-gradient(640px 360px at 18% -4%, rgba(245, 158, 11, 0.11), transparent 60%),
-    radial-gradient(580px 340px at 86% 6%, rgba(20, 184, 166, 0.09), transparent 58%);
+    radial-gradient(760px 460px at 14% -2%, rgba(245, 158, 11, 0.13), transparent 62%),
+    radial-gradient(680px 420px at 88% 8%, rgba(20, 184, 166, 0.11), transparent 60%),
+    radial-gradient(720px 520px at 10% 52%, rgba(20, 184, 166, 0.07), transparent 65%),
+    radial-gradient(780px 560px at 90% 82%, rgba(245, 158, 11, 0.09), transparent 65%);
   background-attachment: fixed;
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", "Segoe UI", Roboto, sans-serif;
@@ -835,12 +837,73 @@ details.segmented summary::-webkit-details-marker {
   .kpi-grid.cols-3 {
     grid-template-columns: repeat(2, 1fr);
   }
+  .kpi-grid.cols-3 > .kpi:first-child {
+    grid-column: 1 / -1;
+  }
   .form-grid {
     grid-template-columns: 1fr;
   }
   .tariff-row {
     grid-template-columns: 1fr 1fr;
   }
+}
+
+/* Symmetrical Per-Period Tariff Cards (Settings) */
+.period-tariff-card {
+  background: var(--bg-surface-soft);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  margin-bottom: 10px;
+}
+
+.period-tariff-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.period-tariff-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.period-tariff-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.period-tariff-grid input {
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  background: var(--bg-input);
+  color: var(--text);
+  font-size: 16px;
+  width: 100%;
+}
+
+.reconcile-note {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+.lock-demo-btn {
+  width: 100%;
+  margin-top: 10px;
 }
 
 @media (min-width: 768px) {
@@ -851,4 +914,20 @@ details.segmented summary::-webkit-details-marker {
   .modal-backdrop {
     align-items: center;
   }
+  .period-tariff-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
 }
+
+@supports not (backdrop-filter: blur(1px)) {
+  .app-header,
+  .tab-bar,
+  .pill-group,
+  .lock-card {
+    background: rgba(34, 29, 26, 0.94);
+  }
+  .modal {
+    background: rgba(34, 29, 26, 0.98);
+  }
+}
+

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#181412" />
   <title>電費每日紀錄</title>
-  <link rel="stylesheet" href="./styles.css?v=5" />
+  <link rel="stylesheet" href="./styles.css?v=4" />
 </head>
 <body>
   <!-- Password-Only Lock Screen -->
@@ -24,6 +24,7 @@
       </label>
       <div id="lockError" class="lock-error hidden" role="alert"></div>
       <button id="btnUnlock" class="btn-primary elec" type="submit" style="width:100%;">解鎖</button>
+      <button id="btnLockDemo" class="btn-secondary lock-demo-btn" type="button">進入本地示範模式</button>
     </form>
   </div>
 
@@ -102,7 +103,7 @@
           </div>
         </div>
         <div class="chart-wrap">
-          <svg id="elecChartSvg" class="chart-svg" viewBox="0 0 600 220" preserveAspectRatio="none" aria-label="電費近30日圖表"></svg>
+          <svg id="elecChartSvg" class="chart-svg" viewBox="0 0 600 220" aria-label="電費近30日圖表"></svg>
           <div id="elecChartTooltip" class="chart-tooltip tabular">撳或移去圖表上面嘅點，睇返當日用量同收費明細。</div>
         </div>
       </div>
@@ -185,7 +186,7 @@
           </div>
         </div>
         <div class="chart-wrap">
-          <svg id="gasChartSvg" class="chart-svg" viewBox="0 0 600 220" preserveAspectRatio="none" aria-label="煤氣近30日圖表"></svg>
+          <svg id="gasChartSvg" class="chart-svg" viewBox="0 0 600 220" aria-label="煤氣近30日圖表"></svg>
           <div id="gasChartTooltip" class="chart-tooltip tabular">撳或移去圖表上面嘅點，睇返當日煤氣用量同收費明細。</div>
         </div>
       </div>
@@ -270,7 +271,7 @@
           </div>
         </div>
         <div class="chart-wrap">
-          <svg id="overviewChartSvg" class="chart-svg" viewBox="0 0 600 220" preserveAspectRatio="none" aria-label="電費與煤氣對比圖表"></svg>
+          <svg id="overviewChartSvg" class="chart-svg" viewBox="0 0 600 220" aria-label="電費與煤氣對比圖表"></svg>
           <div class="chart-legend">
             <span><i class="legend-dot" style="background:var(--elec);"></i>電費</span>
             <span><i class="legend-dot" style="background:var(--gas);"></i>煤氣</span>
@@ -306,25 +307,30 @@
         <input id="settingSmartMeterDate" type="date" />
       </div>
 
-      <div style="margin-bottom:16px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-          <strong class="accent-elec" style="font-size:0.95rem;">⚡ 電費費率期間 (p/kWh &amp; p/日)</strong>
-          <button id="btnAddTariffRow" class="btn-secondary" type="button" style="min-height:40px;padding:0 12px;">+ 加一段</button>
+      <div style="margin-bottom:18px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong class="accent-elec" style="font-size:0.98rem;">⚡ 電費費率分段</strong>
+          <button id="btnAddTariffRow" class="btn-secondary" type="button" style="min-height:44px;padding:0 12px;">+ 新增費率分段</button>
         </div>
         <div id="tariffRowsContainer"></div>
-        <p id="tariffPreviewExample" class="hint-text tabular" style="color:var(--text-muted);">10 kWh @ 28.391p + 61.18p = £3.45（用電費 £2.84 + 基本費 £0.61，絕唔重複計費）</p>
+        <p class="reconcile-note tabular">每日總收費已包基本費：總收費 = (用量 × 單價) + 基本費（例如 10 kWh × 28.391p + 61.18p = £3.45 → 用量費 £2.84 + 基本費 £0.61）。</p>
       </div>
 
-      <div style="margin-bottom:14px;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-          <strong class="accent-gas" style="font-size:0.95rem;">🔥 煤氣費率期間 (p/kWh &amp; p/日)</strong>
-          <button id="btnAddGasTariffRow" class="btn-secondary" type="button" style="min-height:40px;padding:0 12px;">+ 加一段</button>
+      <div style="margin-bottom:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong class="accent-gas" style="font-size:0.98rem;">🔥 煤氣費率分段</strong>
+          <button id="btnAddGasTariffRow" class="btn-secondary" type="button" style="min-height:44px;padding:0 12px;">+ 新增費率分段</button>
         </div>
         <div id="gasTariffRowsContainer"></div>
-        <p class="hint-text">結束日期留空即代表「至今適用」。如果煤氣未設定費率，可以留空唔加。</p>
+        <p class="reconcile-note tabular">每日總收費已包基本費：總收費 = (用量 × 單價) + 基本費（例如 10 kWh × 28.391p + 61.18p = £3.45 → 用量費 £2.84 + 基本費 £0.61）。</p>
       </div>
 
       <div id="tariffOverlapError" class="status-banner error hidden" style="margin-bottom:12px;" role="alert"></div>
+      <div id="tariffSyncNote" class="hint-text" style="margin-bottom:10px;"></div>
+
+      <div style="margin-bottom:14px;">
+        <button id="btnApplyStandingToExisting" class="btn-secondary" type="button" style="width:100%;">套用至現有日期範圍（只更新基本費，唔改總收費）</button>
+      </div>
 
       <div class="form-grid" style="margin-bottom:14px;">
         <div class="form-field gas-field full">
@@ -396,6 +402,6 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./app.js?v=5"></script>
+  <script src="./app.js?v=4"></script>
 </body>
 </html>

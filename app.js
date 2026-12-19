@@ -63,19 +63,28 @@
   }
 
   function getTariffForDate(dateStr, tariffs) {
-    var list = Array.isArray(tariffs) && tariffs.length ? tariffs : DEFAULT_TARIFFS;
-    var sorted = list.slice().sort(function (a, b) {
+    if (!dateStr || !Array.isArray(tariffs) || !tariffs.length) return null;
+    var sorted = tariffs.slice().sort(function (a, b) {
       return String(a.start_date || '').localeCompare(String(b.start_date || ''));
     });
     for (var i = sorted.length - 1; i >= 0; i--) {
       var t = sorted[i];
-      if (t.start_date && dateStr >= t.start_date) {
+      if (t && t.start_date && dateStr >= t.start_date) {
         if (!t.end_date || dateStr <= t.end_date) {
           return t;
         }
       }
     }
-    return sorted[0] || null;
+    return null;
+  }
+
+  function parseNullableNumber(raw, stripPound) {
+    if (raw === null || raw === undefined) return null;
+    var s = String(raw).trim();
+    if (!s || s === '-' || s === '—' || s.toLowerCase() === 'n/a') return null;
+    var cleaned = stripPound ? s.replace(/[£,]/g, '') : s.replace(/,/g, '');
+    var n = parseFloat(cleaned);
+    return isNaN(n) ? null : n;
   }
 
   // Critical rule: total_cost_pence ALREADY includes standing charge.
@@ -188,13 +197,27 @@
     var idxElecCost = colIdx(['electricity cost', 'elec cost', '電費']);
     var idxElecKwh = colIdx(['electricity consumption', 'elec kwh', '用電']);
     var idxGasCost = colIdx(['gas cost', '煤氣費']);
-    var idxGasKwh = colIdx(['gas consumption', 'gas kwh', '用氣']);
+    var idxGasM3 = colIdx(['gas m3', 'gas m³', 'm3', 'm³']);
+    var idxGasKwh = -1;
+    for (var gi = 0; gi < headers.length; gi++) {
+      var gh = headers[gi];
+      if (gi === idxGasM3) continue;
+      if (gh.indexOf('gas consumption') !== -1 || gh.indexOf('gas kwh') !== -1 || gh.indexOf('用氣') !== -1) {
+        if (gh.indexOf('m3') === -1 && gh.indexOf('m³') === -1) {
+          idxGasKwh = gi;
+          break;
+        }
+      }
+    }
 
     var elec = [];
     var gas = [];
     var errors = [];
-    var tariffs = (settings && settings.electricity_tariffs) || DEFAULT_TARIFFS;
-    var gasStanding = (settings && settings.gas_standing_charge_p !== null && settings.gas_standing_charge_p !== undefined)
+    var dupDates = [];
+    var seenDates = {};
+    var elecTariffs = (settings && Array.isArray(settings.electricity_tariffs)) ? settings.electricity_tariffs : DEFAULT_TARIFFS;
+    var gasTariffs = (settings && Array.isArray(settings.gas_tariffs)) ? settings.gas_tariffs : [];
+    var legacyGasStanding = (settings && settings.gas_standing_charge_p !== null && settings.gas_standing_charge_p !== undefined)
       ? roundPence(settings.gas_standing_charge_p)
       : 0;
 
@@ -205,44 +228,49 @@
         errors.push('第 ' + (r + 1) + ' 行日期無效：' + (cols[0] || ''));
         continue;
       }
-      var autoNote = dateStr < start ? PRE_SMART_NOTE : SMART_NOTE;
-      var t = getTariffForDate(dateStr, tariffs);
-      var eStanding = t ? roundPence(t.standing_charge_p) : 0;
+      if (seenDates[dateStr]) {
+        if (dupDates.indexOf(dateStr) === -1) dupDates.push(dateStr);
+      } else {
+        seenDates[dateStr] = true;
+      }
 
-      var eCostRaw = idxElecCost >= 0 ? cols[idxElecCost] : '';
-      var eKwhRaw = idxElecKwh >= 0 ? cols[idxElecKwh] : '';
-      if (eCostRaw !== '' || eKwhRaw !== '') {
-        var eCostVal = eCostRaw !== '' ? parseFloat(String(eCostRaw).replace(/[£,]/g, '')) : NaN;
-        var eKwhVal = eKwhRaw !== '' ? parseFloat(String(eKwhRaw).replace(/,/g, '')) : NaN;
+      var autoNote = dateStr < start ? PRE_SMART_NOTE : SMART_NOTE;
+      var et = getTariffForDate(dateStr, elecTariffs);
+      var eStanding = et ? roundPence(et.standing_charge_p) : 0;
+      var gt = getTariffForDate(dateStr, gasTariffs);
+      var gStanding = gt ? roundPence(gt.standing_charge_p) : legacyGasStanding;
+
+      var eCostVal = idxElecCost >= 0 ? parseNullableNumber(cols[idxElecCost], true) : null;
+      var eKwhVal = idxElecKwh >= 0 ? parseNullableNumber(cols[idxElecKwh], false) : null;
+      if (eCostVal !== null || eKwhVal !== null) {
         elec.push({
           date: dateStr,
-          usage_kwh: isNaN(eKwhVal) ? null : eKwhVal,
+          usage_kwh: eKwhVal,
           meter_reading_kwh: null,
-          total_cost_pence: isNaN(eCostVal) ? null : roundPence(eCostVal * 100),
+          total_cost_pence: eCostVal === null ? null : roundPence(eCostVal * 100),
           standing_charge_pence: eStanding,
           note: autoNote,
           source: 'csv'
         });
       }
 
-      var gCostRaw = idxGasCost >= 0 ? cols[idxGasCost] : '';
-      var gKwhRaw = idxGasKwh >= 0 ? cols[idxGasKwh] : '';
-      if (gCostRaw !== '' || gKwhRaw !== '') {
-        var gCostVal = gCostRaw !== '' ? parseFloat(String(gCostRaw).replace(/[£,]/g, '')) : NaN;
-        var gKwhVal = gKwhRaw !== '' ? parseFloat(String(gKwhRaw).replace(/,/g, '')) : NaN;
+      var gCostVal = idxGasCost >= 0 ? parseNullableNumber(cols[idxGasCost], true) : null;
+      var gKwhVal = idxGasKwh >= 0 ? parseNullableNumber(cols[idxGasKwh], false) : null;
+      var gM3Val = idxGasM3 >= 0 ? parseNullableNumber(cols[idxGasM3], false) : null;
+      if (gCostVal !== null || gKwhVal !== null || gM3Val !== null) {
         gas.push({
           date: dateStr,
-          usage_kwh: isNaN(gKwhVal) ? null : gKwhVal,
-          usage_m3: null, // CSV gas is strictly kWh, leave m3 empty
+          usage_kwh: gKwhVal,
+          usage_m3: gM3Val,
           meter_reading_m3: null,
-          total_cost_pence: isNaN(gCostVal) ? null : roundPence(gCostVal * 100),
-          standing_charge_pence: gasStanding,
+          total_cost_pence: gCostVal === null ? null : roundPence(gCostVal * 100),
+          standing_charge_pence: gStanding,
           note: autoNote,
           source: 'csv'
         });
       }
     }
-    return { elec: elec, gas: gas, errors: errors };
+    return { elec: elec, gas: gas, errors: errors, dupDates: dupDates };
   }
 
   function applyImportMerge(existingRecords, incomingRecords, mode) {
@@ -833,61 +861,77 @@
     return arr;
   }
 
+  function getChartWidth(svg) {
+    var rect = svg.getBoundingClientRect();
+    var w = Math.round(rect && rect.width ? rect.width : 0);
+    return w >= 240 ? w : 600;
+  }
+
   function renderSingleChart(svgId, tooltipId, series, kind, metric, color, unit) {
     var svg = $(svgId);
     var tip = $(tooltipId);
     if (!svg) return;
-    var W = 600, H = 220, padL = 44, padR = 14, padT = 16, padB = 30;
+    var W = getChartWidth(svg), H = 220, padL = 48, padR = 14, padT = 16, padB = 32;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
     var plotW = W - padL - padR;
     var plotH = H - padT - padB;
     var maxVal = 0;
     series.forEach(function (pt) {
+      if (!pt.rec) return;
       var v = metric === 'cost' ? pt.cost : (metric === 'm3' ? pt.m3 : pt.usage);
       if (v > maxVal) maxVal = v;
     });
     if (maxVal <= 0) maxVal = 1;
 
     var parts = [];
-    // Y grid lines
     for (var g = 0; g <= 2; g++) {
       var y = padT + (plotH * g / 2);
       var labelVal = maxVal * (1 - g / 2);
       var labelStr = metric === 'cost' ? ('£' + labelVal.toFixed(1)) : labelVal.toFixed(1);
-      parts.push('<line x1="' + padL + '" y1="' + y + '" x2="' + (W - padR) + '" y2="' + y + '" stroke="#3a312c" stroke-dasharray="3,3" />');
-      parts.push('<text x="' + (padL - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#8a7c70" font-size="11">' + labelStr + '</text>');
+      parts.push('<line x1="' + padL + '" y1="' + y + '" x2="' + (W - padR) + '" y2="' + y + '" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3,3" />');
+      parts.push('<text x="' + (padL - 8) + '" y="' + (y + 4) + '" text-anchor="end" fill="#a49688" font-size="12">' + labelStr + '</text>');
     }
 
     var step = plotW / series.length;
     if (kind === 'bar') {
       series.forEach(function (pt, idx) {
+        if (!pt.rec) return;
         var v = metric === 'cost' ? pt.cost : (metric === 'm3' ? pt.m3 : pt.usage);
         var bh = (v / maxVal) * plotH;
-        var x = padL + idx * step + 2;
-        var bw = Math.max(4, step - 4);
+        var x = padL + idx * step + 1.5;
+        var bw = Math.max(4, step - 3);
         var y = padT + plotH - bh;
-        parts.push('<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + bh + '" rx="3" fill="' + color + '" opacity="' + (pt.rec ? '0.9' : '0.15') + '" data-idx="' + idx + '" style="cursor:pointer" />');
+        parts.push('<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="3" fill="' + color + '" opacity="0.92" data-idx="' + idx + '" style="cursor:pointer" />');
       });
     } else {
+      // Broken path segments for missing days (never drop to 0)
       var dAttr = '';
+      var penDown = false;
       series.forEach(function (pt, idx) {
+        if (!pt.rec) { penDown = false; return; }
         var v = metric === 'cost' ? pt.cost : (metric === 'm3' ? pt.m3 : pt.usage);
         var cx = padL + idx * step + step / 2;
         var cy = padT + plotH - (v / maxVal) * plotH;
-        dAttr += (idx === 0 ? 'M' : 'L') + cx.toFixed(1) + ',' + cy.toFixed(1) + ' ';
+        dAttr += (penDown ? 'L' : 'M') + cx.toFixed(1) + ',' + cy.toFixed(1) + ' ';
+        penDown = true;
       });
-      parts.push('<path d="' + dAttr + '" fill="none" stroke="' + color + '" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />');
+      if (dAttr) {
+        parts.push('<path d="' + dAttr + '" fill="none" stroke="' + color + '" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />');
+      }
       series.forEach(function (pt, idx) {
+        if (!pt.rec) return;
         var v = metric === 'cost' ? pt.cost : (metric === 'm3' ? pt.m3 : pt.usage);
         var cx = padL + idx * step + step / 2;
         var cy = padT + plotH - (v / maxVal) * plotH;
-        parts.push('<circle cx="' + cx + '" cy="' + cy + '" r="' + (pt.rec ? 4 : 2) + '" fill="' + color + '" opacity="' + (pt.rec ? '1' : '0.25') + '" data-idx="' + idx + '" style="cursor:pointer" />');
+        parts.push('<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="4" fill="' + color + '" />');
+        parts.push('<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="12" fill="transparent" data-idx="' + idx + '" style="cursor:pointer" />');
       });
     }
 
-    // X axis labels
-    [0, 14, 29].forEach(function (idx) {
+    // 5 evenly spaced X axis dates
+    [0, 7, 14, 21, 29].forEach(function (idx) {
       var cx = padL + idx * step + step / 2;
-      parts.push('<text x="' + cx + '" y="' + (H - 8) + '" text-anchor="middle" fill="#8a7c70" font-size="11">' + series[idx].date.slice(5) + '</text>');
+      parts.push('<text x="' + cx.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" fill="#a49688" font-size="12">' + series[idx].date.slice(5) + '</text>');
     });
 
     svg.innerHTML = parts.join('');
@@ -913,13 +957,14 @@
     var cfg = state.charts.overview;
     var eSeries = buildLast30Days(state.elecRecords, 'electricity');
     var gSeries = buildLast30Days(state.gasRecords, 'gas');
-    var W = 600, H = 220, padL = 44, padR = 14, padT = 16, padB = 30;
+    var W = getChartWidth(svg), H = 220, padL = 48, padR = 14, padT = 16, padB = 32;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
     var plotW = W - padL - padR;
     var plotH = H - padT - padB;
     var maxVal = 0;
     for (var i = 0; i < 30; i++) {
-      var ev = cfg.metric === 'cost' ? eSeries[i].cost : eSeries[i].usage;
-      var gv = cfg.metric === 'cost' ? gSeries[i].cost : gSeries[i].usage;
+      var ev = eSeries[i].rec ? (cfg.metric === 'cost' ? eSeries[i].cost : eSeries[i].usage) : 0;
+      var gv = gSeries[i].rec ? (cfg.metric === 'cost' ? gSeries[i].cost : gSeries[i].usage) : 0;
       var sum = cfg.kind === 'bar' ? (ev + gv) : Math.max(ev, gv);
       if (sum > maxVal) maxVal = sum;
     }
@@ -929,40 +974,61 @@
     for (var g = 0; g <= 2; g++) {
       var y = padT + (plotH * g / 2);
       var lv = maxVal * (1 - g / 2);
-      parts.push('<line x1="' + padL + '" y1="' + y + '" x2="' + (W - padR) + '" y2="' + y + '" stroke="#3a312c" stroke-dasharray="3,3" />');
-      parts.push('<text x="' + (padL - 6) + '" y="' + (y + 4) + '" text-anchor="end" fill="#8a7c70" font-size="11">' + (cfg.metric === 'cost' ? '£' + lv.toFixed(1) : lv.toFixed(1)) + '</text>');
+      parts.push('<line x1="' + padL + '" y1="' + y + '" x2="' + (W - padR) + '" y2="' + y + '" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3,3" />');
+      parts.push('<text x="' + (padL - 8) + '" y="' + (y + 4) + '" text-anchor="end" fill="#a49688" font-size="12">' + (cfg.metric === 'cost' ? '£' + lv.toFixed(1) : lv.toFixed(1)) + '</text>');
     }
 
     var step = plotW / 30;
     if (cfg.kind === 'bar') {
       for (var j = 0; j < 30; j++) {
-        var ev2 = cfg.metric === 'cost' ? eSeries[j].cost : eSeries[j].usage;
-        var gv2 = cfg.metric === 'cost' ? gSeries[j].cost : gSeries[j].usage;
-        var x = padL + j * step + 2;
-        var bw = Math.max(4, step - 4);
+        var ev2 = eSeries[j].rec ? (cfg.metric === 'cost' ? eSeries[j].cost : eSeries[j].usage) : 0;
+        var gv2 = gSeries[j].rec ? (cfg.metric === 'cost' ? gSeries[j].cost : gSeries[j].usage) : 0;
+        var x = padL + j * step + 1.5;
+        var bw = Math.max(4, step - 3);
         var eh = (ev2 / maxVal) * plotH;
         var gh = (gv2 / maxVal) * plotH;
         var ey = padT + plotH - eh;
         var gy = ey - gh;
-        parts.push('<rect x="' + x + '" y="' + ey + '" width="' + bw + '" height="' + eh + '" fill="#f59e0b" data-oidx="' + j + '" style="cursor:pointer" />');
-        parts.push('<rect x="' + x + '" y="' + gy + '" width="' + bw + '" height="' + gh + '" fill="#14b8a6" data-oidx="' + j + '" style="cursor:pointer" />');
+        if (eh > 0) parts.push('<rect x="' + x.toFixed(1) + '" y="' + ey.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + eh.toFixed(1) + '" fill="#f59e0b" data-oidx="' + j + '" style="cursor:pointer" />');
+        if (gh > 0) parts.push('<rect x="' + x.toFixed(1) + '" y="' + gy.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + gh.toFixed(1) + '" fill="#14b8a6" data-oidx="' + j + '" style="cursor:pointer" />');
       }
     } else {
-      var dE = '', dG = '';
+      var dE = '', dG = '', penE = false, penG = false;
       for (var k = 0; k < 30; k++) {
         var cx = padL + k * step + step / 2;
-        var eVal = cfg.metric === 'cost' ? eSeries[k].cost : eSeries[k].usage;
-        var gVal = cfg.metric === 'cost' ? gSeries[k].cost : gSeries[k].usage;
-        dE += (k === 0 ? 'M' : 'L') + cx.toFixed(1) + ',' + (padT + plotH - (eVal / maxVal) * plotH).toFixed(1) + ' ';
-        dG += (k === 0 ? 'M' : 'L') + cx.toFixed(1) + ',' + (padT + plotH - (gVal / maxVal) * plotH).toFixed(1) + ' ';
+        if (eSeries[k].rec) {
+          var eVal = cfg.metric === 'cost' ? eSeries[k].cost : eSeries[k].usage;
+          dE += (penE ? 'L' : 'M') + cx.toFixed(1) + ',' + (padT + plotH - (eVal / maxVal) * plotH).toFixed(1) + ' ';
+          penE = true;
+        } else { penE = false; }
+        if (gSeries[k].rec) {
+          var gVal = cfg.metric === 'cost' ? gSeries[k].cost : gSeries[k].usage;
+          dG += (penG ? 'L' : 'M') + cx.toFixed(1) + ',' + (padT + plotH - (gVal / maxVal) * plotH).toFixed(1) + ' ';
+          penG = true;
+        } else { penG = false; }
       }
-      parts.push('<path d="' + dE + '" fill="none" stroke="#f59e0b" stroke-width="2.5" />');
-      parts.push('<path d="' + dG + '" fill="none" stroke="#14b8a6" stroke-width="2.5" />');
+      if (dE) parts.push('<path d="' + dE + '" fill="none" stroke="#f59e0b" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />');
+      if (dG) parts.push('<path d="' + dG + '" fill="none" stroke="#14b8a6" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />');
+      for (var m = 0; m < 30; m++) {
+        var mx = padL + m * step + step / 2;
+        if (eSeries[m].rec) {
+          var eV = cfg.metric === 'cost' ? eSeries[m].cost : eSeries[m].usage;
+          var eY = padT + plotH - (eV / maxVal) * plotH;
+          parts.push('<circle cx="' + mx.toFixed(1) + '" cy="' + eY.toFixed(1) + '" r="4" fill="#f59e0b" />');
+          parts.push('<circle cx="' + mx.toFixed(1) + '" cy="' + eY.toFixed(1) + '" r="12" fill="transparent" data-oidx="' + m + '" style="cursor:pointer" />');
+        }
+        if (gSeries[m].rec) {
+          var gV = cfg.metric === 'cost' ? gSeries[m].cost : gSeries[m].usage;
+          var gY = padT + plotH - (gV / maxVal) * plotH;
+          parts.push('<circle cx="' + mx.toFixed(1) + '" cy="' + gY.toFixed(1) + '" r="4" fill="#14b8a6" />');
+          parts.push('<circle cx="' + mx.toFixed(1) + '" cy="' + gY.toFixed(1) + '" r="12" fill="transparent" data-oidx="' + m + '" style="cursor:pointer" />');
+        }
+      }
     }
 
-    [0, 14, 29].forEach(function (idx) {
+    [0, 7, 14, 21, 29].forEach(function (idx) {
       var cx = padL + idx * step + step / 2;
-      parts.push('<text x="' + cx + '" y="' + (H - 8) + '" text-anchor="middle" fill="#8a7c70" font-size="11">' + eSeries[idx].date.slice(5) + '</text>');
+      parts.push('<text x="' + cx.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" fill="#a49688" font-size="12">' + eSeries[idx].date.slice(5) + '</text>');
     });
 
     svg.innerHTML = parts.join('');
@@ -1381,6 +1447,37 @@
 
     if ($('btnLockLogout')) {
       $('btnLockLogout').addEventListener('click', clearSessionAndLock);
+    }
+
+    if ($('btnLockDemo')) {
+      $('btnLockDemo').addEventListener('click', loadDemoData);
+    }
+
+    // Close modals on backdrop click or Escape key
+    document.querySelectorAll('.modal-backdrop').forEach(function (bd) {
+      bd.addEventListener('click', function (e) {
+        if (e.target === bd) bd.classList.remove('open');
+      });
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') {
+        document.querySelectorAll('.modal-backdrop.open').forEach(function (m) {
+          m.classList.remove('open');
+        });
+      }
+    });
+
+    // ResizeObserver for crisp 1:1 chart viewBox width across mobile/iPad/desktop
+    if (typeof ResizeObserver !== 'undefined') {
+      var chartRO = new ResizeObserver(function () {
+        if (!state.activeTab || state.activeTab === 'electricity') renderElectricity();
+        else if (state.activeTab === 'gas') renderGas();
+        else renderOverview();
+      });
+      ['elecChartSvg', 'gasChartSvg', 'overviewChartSvg'].forEach(function (id) {
+        var el = $(id);
+        if (el) chartRO.observe(el);
+      });
     }
 
     document.querySelectorAll('.tab-btn').forEach(function (btn) {

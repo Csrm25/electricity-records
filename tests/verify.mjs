@@ -128,4 +128,34 @@ test('CSV parsing with UTF-8 BOM, whitespace, and £ signs', () => {
   assert.equal(parsed.elec[1].total_cost_pence, 345);
 });
 
+// 7. Gas m3 CSV separation + N/A / - / — skipping + intra-CSV duplicate flag
+test('CSV gas m3 separation, N/A skipping, and intra-CSV duplicate detection', () => {
+  const csv = [
+    'Period,Electricity Cost (£),Electricity Consumption (kwh),Gas Cost (£),Gas m3',
+    '2026-11-01,N/A,-,£2.10,2.5',
+    '2026-11-02,—,N/A,N/A,-',
+    '2026-11-01,£3.45,10.0,,'
+  ].join('\n');
+  const parsed = core.parseCsvText(csv, '2026-10-22', core.DEFAULT_SETTINGS);
+  assert.equal(parsed.gas.length, 1);
+  assert.equal(parsed.gas[0].usage_m3, 2.5);
+  assert.equal(parsed.gas[0].usage_kwh, null, 'm3 must NEVER map to usage_kwh');
+  assert.equal(parsed.elec.length, 1, 'N/A/- row must be skipped');
+  assert.equal(parsed.elec[0].usage_kwh, 10.0);
+  assert.ok(parsed.dupDates.includes('2026-11-01'), 'must flag duplicate date inside same CSV');
+});
+
+// 8. Strict per-period tariff lookup (open-ended, pre-range, gap)
+test('Strict per-period tariff lookup without silent wrong fallback', () => {
+  const tariffs = [
+    { start_date: '2026-09-08', end_date: '2026-09-30', unit_rate_p: 26.811, standing_charge_p: 60.31 },
+    { start_date: '2026-10-05', end_date: null, unit_rate_p: 28.391, standing_charge_p: 61.18 }
+  ];
+  assert.equal(core.getTariffForDate('2026-09-01', tariffs), null, 'pre-range must return null');
+  assert.equal(core.getTariffForDate('2026-10-02', tariffs), null, 'gap must return null');
+  assert.equal(core.getTariffForDate('2026-09-15', tariffs).unit_rate_p, 26.811);
+  assert.equal(core.getTariffForDate('2026-12-19', tariffs).unit_rate_p, 28.391, 'open-ended must match');
+  assert.equal(core.getTariffForDate('2026-12-19', []), null, 'empty tariffs must return null');
+});
+
 console.log(`\nAll ${passed} tests passed.`);
