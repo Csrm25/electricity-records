@@ -1,21 +1,26 @@
-/* 電費每日紀錄 — Warm dark mobile-first theme */
+/* 電費每日紀錄 — Warm dark mobile-first theme with Apple Liquid Glass chrome */
 :root {
-  --bg: #181412;
-  --bg-elevated: #231d1a;
-  --bg-card: #27211d;
-  --bg-input: #1d1815;
-  --border: #3a312c;
+  --bg: #161311;
+  --bg-surface: #221d1a;
+  --bg-surface-soft: #1c1714;
+  --bg-input: #1a1613;
+  --hairline: rgba(255, 255, 255, 0.08);
+  --glass-bg: rgba(36, 30, 26, 0.58);
+  --glass-border: rgba(255, 255, 255, 0.10);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  --glass-blur: blur(20px) saturate(160%);
+
   --text: #f5efe6;
   --text-muted: #b8aa9d;
   --text-dim: #8a7c70;
 
   --elec: #f59e0b;
   --elec-soft: rgba(245, 158, 11, 0.16);
-  --elec-border: rgba(245, 158, 11, 0.4);
+  --elec-border: rgba(245, 158, 11, 0.42);
 
   --gas: #14b8a6;
   --gas-soft: rgba(20, 184, 166, 0.16);
-  --gas-border: rgba(20, 184, 166, 0.4);
+  --gas-border: rgba(20, 184, 166, 0.42);
 
   --danger: #f87171;
   --danger-soft: rgba(248, 113, 113, 0.15);
@@ -24,9 +29,9 @@
   --ok: #34d399;
   --ok-soft: rgba(52, 211, 153, 0.14);
 
-  --radius: 16px;
+  --radius: 18px;
   --radius-sm: 12px;
-  --shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
 }
 
 *, *::before, *::after {
@@ -36,7 +41,13 @@
 html, body {
   margin: 0;
   padding: 0;
-  background: var(--bg);
+  min-height: 100%;
+  overflow-x: hidden;
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(640px 360px at 18% -4%, rgba(245, 158, 11, 0.11), transparent 60%),
+    radial-gradient(580px 340px at 86% 6%, rgba(20, 184, 166, 0.09), transparent 58%);
+  background-attachment: fixed;
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", "Segoe UI", Roboto, sans-serif;
   line-height: 1.45;
@@ -48,18 +59,28 @@ html, body {
 }
 
 .app-shell {
-  max-width: 680px;
+  max-width: 720px;
   margin: 0 auto;
-  padding: 12px 14px 48px;
+  padding: 10px 14px 56px;
 }
 
-/* Header */
+/* Floating Liquid Glass Header */
 .app-header {
+  position: sticky;
+  top: 8px;
+  z-index: 40;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 2px 12px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  border-radius: var(--radius);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), 0 8px 24px rgba(0, 0, 0, 0.28);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
 }
 
 .brand {
@@ -70,7 +91,7 @@ html, body {
 }
 
 .brand h1 {
-  font-size: 1.25rem;
+  font-size: 1.12rem;
   font-weight: 700;
   margin: 0;
   letter-spacing: 0.01em;
@@ -82,7 +103,7 @@ html, body {
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-shrink: 0;
 }
 
@@ -91,20 +112,22 @@ html, body {
   min-width: 44px;
   padding: 0 12px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--bg-card);
+  border: 1px solid var(--glass-border);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: var(--glass-highlight);
   color: var(--text);
-  font-size: 0.875rem;
+  font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .icon-btn:active {
-  transform: scale(0.98);
+  transform: scale(0.97);
 }
 
 /* Banner */
@@ -113,8 +136,8 @@ html, body {
   padding: 10px 14px;
   border-radius: var(--radius-sm);
   font-size: 0.85rem;
-  border: 1px solid var(--border);
-  background: var(--bg-card);
+  border: 1px solid var(--hairline);
+  background: var(--bg-surface);
   color: var(--text-muted);
   display: flex;
   align-items: center;
@@ -134,15 +157,18 @@ html, body {
   color: #fecaca;
 }
 
-/* Tabs */
+/* Liquid Glass Segmented Tab Bar */
 .tab-bar {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  background: var(--bg-elevated);
-  padding: 6px;
+  gap: 6px;
+  padding: 5px;
   border-radius: var(--radius);
-  border: 1px solid var(--border);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), 0 6px 20px rgba(0, 0, 0, 0.24);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
   margin-bottom: 14px;
 }
 
@@ -152,32 +178,33 @@ html, body {
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-muted);
-  font-size: 0.95rem;
+  font-size: 0.94rem;
   font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  transition: background 0.15s ease, color 0.15s ease;
+  gap: 5px;
+  transition: background 0.16s ease, color 0.16s ease;
 }
 
 .tab-btn.active[data-tab="electricity"] {
   background: var(--elec-soft);
   color: var(--elec);
-  box-shadow: inset 0 0 0 1px var(--elec-border);
+  box-shadow: inset 0 0 0 1px var(--elec-border), var(--glass-highlight);
 }
 
 .tab-btn.active[data-tab="gas"] {
   background: var(--gas-soft);
   color: var(--gas);
-  box-shadow: inset 0 0 0 1px var(--gas-border);
+  box-shadow: inset 0 0 0 1px var(--gas-border), var(--glass-highlight);
 }
 
 .tab-btn.active[data-tab="overview"] {
-  background: rgba(245, 239, 230, 0.12);
+  background: rgba(245, 239, 230, 0.14);
   color: var(--text);
-  box-shadow: inset 0 0 0 1px rgba(245, 239, 230, 0.25);
+  box-shadow: inset 0 0 0 1px rgba(245, 239, 230, 0.25), var(--glass-highlight);
 }
 
 /* Month selector */
@@ -190,28 +217,30 @@ html, body {
 }
 
 .month-label {
-  font-size: 1.05rem;
+  font-size: 1.02rem;
   font-weight: 700;
   text-align: center;
+  white-space: nowrap;
 }
 
 .month-btn {
   min-height: 44px;
   min-width: 44px;
-  padding: 0 12px;
+  padding: 0 11px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--bg-card);
+  border: 1px solid var(--hairline);
+  background: var(--bg-surface);
   color: var(--text);
-  font-size: 0.9rem;
+  font-size: 0.86rem;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
 }
 
-/* Cards */
+/* Clean Borderless Warm-Graphite Content Cards (no nested box-in-box borders) */
 .card {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  border: none;
   border-radius: var(--radius);
   padding: 16px;
   margin-bottom: 14px;
@@ -247,8 +276,8 @@ html, body {
 }
 
 .kpi {
-  background: var(--bg-input);
-  border: 1px solid var(--border);
+  background: var(--bg-surface-soft);
+  border: none;
   border-radius: var(--radius-sm);
   padding: 12px;
 }
@@ -260,7 +289,7 @@ html, body {
 }
 
 .kpi-value {
-  font-size: 1.45rem;
+  font-size: 1.42rem;
   font-weight: 800;
   line-height: 1.15;
 }
@@ -275,10 +304,8 @@ html, body {
 .accent-gas { color: var(--gas); }
 
 .split-bar {
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 10px 12px;
+  border-top: 1px solid var(--hairline);
+  padding: 10px 2px 0;
   font-size: 0.88rem;
   color: var(--text-muted);
   display: flex;
@@ -306,13 +333,11 @@ html, body {
 .badge.warn {
   background: var(--warn-soft);
   color: #fde68a;
-  border: 1px solid rgba(251, 191, 36, 0.35);
 }
 
 .badge.ok {
   background: var(--ok-soft);
   color: #6ee7b7;
-  border: 1px solid rgba(52, 211, 153, 0.35);
 }
 
 .badge.est {
@@ -320,47 +345,51 @@ html, body {
   color: var(--elec);
 }
 
-/* Chart */
+/* Liquid Glass Chart Controls */
 .chart-controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 10px;
+  gap: 8px;
+  margin-bottom: 12px;
   justify-content: space-between;
 }
 
 .pill-group {
   display: inline-flex;
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: 10px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border-radius: 12px;
   padding: 3px;
   gap: 2px;
 }
 
 .pill-btn {
-  min-height: 36px;
-  padding: 0 10px;
+  min-height: 44px;
+  padding: 0 12px;
   border: none;
-  border-radius: 8px;
+  border-radius: 9px;
   background: transparent;
   color: var(--text-muted);
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .pill-btn.active {
-  background: var(--bg-card);
+  background: rgba(255, 255, 255, 0.12);
   color: var(--text);
-  box-shadow: inset 0 0 0 1px var(--border);
+  box-shadow: var(--glass-highlight);
 }
 
 .chart-wrap {
   position: relative;
   width: 100%;
-  background: var(--bg-input);
-  border: 1px solid var(--border);
+  background: var(--bg-surface-soft);
+  border: none;
   border-radius: var(--radius-sm);
   padding: 10px 6px 6px;
 }
@@ -374,9 +403,7 @@ html, body {
 .chart-tooltip {
   margin-top: 8px;
   padding: 8px 10px;
-  border-radius: 10px;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
+  border-top: 1px solid var(--hairline);
   font-size: 0.82rem;
   color: var(--text-muted);
   min-height: 38px;
@@ -388,6 +415,7 @@ html, body {
   font-size: 0.8rem;
   color: var(--text-muted);
   margin-top: 8px;
+  padding: 0 4px;
 }
 
 .legend-dot {
@@ -398,11 +426,11 @@ html, body {
   margin-right: 5px;
 }
 
-/* Forms */
+/* Forms (>= 16px to prevent iOS Safari auto-zoom) */
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
+  gap: 12px;
 }
 
 .form-field {
@@ -427,16 +455,17 @@ html, body {
   min-height: 46px;
   padding: 10px 12px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
+  border: 1px solid var(--hairline);
   background: var(--bg-input);
   color: var(--text);
-  font-size: 1rem;
+  font-size: 16px;
   font-family: inherit;
   width: 100%;
 }
 
 .form-field input:focus,
-.form-field textarea:focus {
+.form-field textarea:focus,
+.form-field select:focus {
   outline: 2px solid var(--elec);
   outline-offset: 1px;
 }
@@ -449,7 +478,7 @@ html, body {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 12px;
+  margin-top: 14px;
 }
 
 .btn-primary {
@@ -457,7 +486,7 @@ html, body {
   padding: 0 18px;
   border: none;
   border-radius: var(--radius-sm);
-  font-size: 0.95rem;
+  font-size: 0.96rem;
   font-weight: 700;
   cursor: pointer;
   flex: 1 1 140px;
@@ -467,9 +496,14 @@ html, body {
   gap: 6px;
 }
 
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .btn-primary.elec {
   background: var(--elec);
-  color: #181412;
+  color: #161311;
 }
 
 .btn-primary.gas {
@@ -481,8 +515,9 @@ html, body {
   min-height: 44px;
   padding: 0 14px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--bg-elevated);
+  border: 1px solid var(--glass-border);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: var(--glass-highlight);
   color: var(--text);
   font-size: 0.88rem;
   font-weight: 600;
@@ -494,35 +529,37 @@ html, body {
 }
 
 .btn-danger {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-sm);
   border: 1px solid rgba(248, 113, 113, 0.35);
   background: var(--danger-soft);
   color: #fecaca;
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   font-weight: 600;
   cursor: pointer;
 }
 
 .hint-text {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   color: var(--text-dim);
-  margin: 6px 0 0;
+  margin: 8px 0 0;
 }
 
-/* History list */
+/* History list with clean hairline dividers (no box-in-box borders) */
 .history-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
 }
 
 .history-item {
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 12px;
+  padding: 12px 2px;
+  border-top: 1px solid var(--hairline);
+}
+
+.history-item:first-child {
+  border-top: none;
+  padding-top: 4px;
 }
 
 .history-top {
@@ -530,7 +567,7 @@ html, body {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
 .history-date {
@@ -548,13 +585,13 @@ html, body {
   color: var(--text-muted);
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 14px;
+  gap: 6px 14px;
 }
 
 .history-note {
   font-size: 0.78rem;
   color: var(--text-dim);
-  margin-top: 6px;
+  margin-top: 4px;
 }
 
 .history-actions {
@@ -565,11 +602,12 @@ html, body {
 
 /* Collapsible segmented section */
 details.segmented {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  border: none;
   border-radius: var(--radius);
   padding: 14px 16px;
   margin-top: 16px;
+  box-shadow: var(--shadow);
 }
 
 details.segmented summary {
@@ -588,24 +626,23 @@ details.segmented summary::-webkit-details-marker {
 }
 
 .period-card {
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  padding: 12px;
-  margin-top: 10px;
+  padding: 12px 2px;
+  border-top: 1px solid var(--hairline);
 }
 
 .period-total {
-  font-size: 1.5rem;
+  font-size: 1.48rem;
   font-weight: 800;
   margin: 6px 0;
 }
 
-/* Modal */
+/* Liquid Glass Modal Sheets */
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.7);
+  background: rgba(10, 8, 7, 0.62);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
   display: none;
   align-items: flex-end;
   justify-content: center;
@@ -620,13 +657,15 @@ details.segmented summary::-webkit-details-marker {
 .modal {
   width: 100%;
   max-width: 640px;
-  max-height: 88vh;
+  max-height: 88dvh;
   overflow-y: auto;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
+  background: rgba(34, 29, 26, 0.88);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), 0 18px 44px rgba(0, 0, 0, 0.45);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
   border-radius: var(--radius);
   padding: 18px;
-  box-shadow: var(--shadow);
 }
 
 .modal-header {
@@ -634,11 +673,13 @@ details.segmented summary::-webkit-details-marker {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--hairline);
 }
 
 .modal-header h2 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: 1.08rem;
 }
 
 .tariff-row {
@@ -650,13 +691,13 @@ details.segmented summary::-webkit-details-marker {
 }
 
 .tariff-row input {
-  min-height: 40px;
-  padding: 6px 8px;
+  min-height: 44px;
+  padding: 8px;
   border-radius: 10px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--hairline);
   background: var(--bg-input);
   color: var(--text);
-  font-size: 0.85rem;
+  font-size: 16px;
   width: 100%;
 }
 
@@ -666,18 +707,20 @@ details.segmented summary::-webkit-details-marker {
 
 .toast {
   position: fixed;
-  bottom: 18px;
+  bottom: 20px;
   left: 50%;
   transform: translateX(-50%);
-  background: #332a25;
+  background: rgba(42, 35, 31, 0.92);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), var(--shadow);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
   color: var(--text);
-  border: 1px solid var(--border);
-  padding: 10px 16px;
+  padding: 10px 18px;
   border-radius: 999px;
   font-size: 0.88rem;
   font-weight: 600;
   z-index: 200;
-  box-shadow: var(--shadow);
   display: none;
 }
 
@@ -685,36 +728,25 @@ details.segmented summary::-webkit-details-marker {
   display: block;
 }
 
-@media (max-width: 520px) {
-  .kpi-grid.cols-3 {
-    grid-template-columns: repeat(2, 1fr);
-  }
-  .form-grid {
-    grid-template-columns: 1fr;
-  }
-  .tariff-row {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
 /* Password-only Lock Screen */
 .lock-screen {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px 16px;
-  background: var(--bg);
 }
 
 .lock-card {
   width: 100%;
   max-width: 380px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), 0 18px 44px rgba(0, 0, 0, 0.42);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+  border-radius: 22px;
   padding: 28px 22px;
-  box-shadow: var(--shadow);
   text-align: center;
 }
 
@@ -747,10 +779,10 @@ details.segmented summary::-webkit-details-marker {
   width: 100%;
   padding: 10px 48px 10px 14px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
+  border: 1px solid var(--glass-border);
   background: var(--bg-input);
   color: var(--text);
-  font-size: 1rem;
+  font-size: 16px;
 }
 
 .password-row input:focus {
@@ -761,8 +793,8 @@ details.segmented summary::-webkit-details-marker {
 .eye-btn {
   position: absolute;
   right: 4px;
-  min-width: 40px;
-  min-height: 40px;
+  min-width: 44px;
+  min-height: 44px;
   border: none;
   background: transparent;
   color: var(--text-muted);
@@ -775,7 +807,7 @@ details.segmented summary::-webkit-details-marker {
   align-items: center;
   justify-content: flex-start;
   gap: 8px;
-  margin: 12px 0 16px;
+  margin: 10px 0 14px;
   font-size: 0.9rem;
   color: var(--text-muted);
   min-height: 44px;
@@ -799,3 +831,24 @@ details.segmented summary::-webkit-details-marker {
   text-align: left;
 }
 
+@media (max-width: 520px) {
+  .kpi-grid.cols-3 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .tariff-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (min-width: 768px) {
+  .app-shell {
+    max-width: 780px;
+    padding: 16px 24px 64px;
+  }
+  .modal-backdrop {
+    align-items: center;
+  }
+}
