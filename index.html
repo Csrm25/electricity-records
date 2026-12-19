@@ -8,7 +8,26 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <div class="app-shell">
+  <!-- Password-Only Lock Screen -->
+  <div id="lockScreen" class="lock-screen">
+    <form id="lockForm" class="lock-card" novalidate>
+      <div class="lock-icon" aria-hidden="true">⚡</div>
+      <h1>電費每日紀錄</h1>
+      <p class="lock-sub">輸入密碼解鎖你嘅紀錄</p>
+      <div class="password-row">
+        <input id="lockPasswordInput" type="password" placeholder="輸入密碼" autocomplete="current-password" required />
+        <button id="btnTogglePassword" class="eye-btn" type="button" aria-label="顯示或隱藏密碼">👁</button>
+      </div>
+      <label class="remember-row">
+        <input id="lockRemember" type="checkbox" checked />
+        <span>記住呢部裝置</span>
+      </label>
+      <div id="lockError" class="lock-error hidden" role="alert"></div>
+      <button id="btnUnlock" class="btn-primary elec" type="submit" style="width:100%;">解鎖</button>
+    </form>
+  </div>
+
+  <div id="appShell" class="app-shell hidden">
     <!-- Header -->
     <header class="app-header">
       <div class="brand">
@@ -319,6 +338,7 @@
         <button id="btnSaveSettings" class="btn-primary elec" type="button">儲存設定</button>
         <button id="btnExportCsv" class="btn-secondary" type="button">匯出完整 CSV 備份</button>
         <button id="btnToggleDemo" class="btn-secondary" type="button">切換本地示範模式</button>
+        <button id="btnLockLogout" class="btn-danger" type="button">鎖定／登出</button>
       </div>
       <p class="hint-text">示範模式只會喺你部機嘅瀏覽器入面顯示假數據，絕對唔會寫入 Supabase 資料庫。</p>
     </div>

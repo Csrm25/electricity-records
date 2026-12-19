@@ -427,24 +427,75 @@
     exitBtn.classList.toggle('hidden', !showExitDemo);
   }
 
+  function showLockScreen(errMsg) {
+    var ls = $('lockScreen');
+    var app = $('appShell');
+    if (ls) ls.classList.remove('hidden');
+    if (app) app.classList.add('hidden');
+    var errEl = $('lockError');
+    if (errEl) {
+      if (errMsg) {
+        errEl.textContent = errMsg;
+        errEl.classList.remove('hidden');
+      } else {
+        errEl.textContent = '';
+        errEl.classList.add('hidden');
+      }
+    }
+  }
+
+  function showAppShell() {
+    var ls = $('lockScreen');
+    var app = $('appShell');
+    if (ls) ls.classList.add('hidden');
+    if (app) app.classList.remove('hidden');
+  }
+
   function getShareTokenFromUrl() {
     try {
       var params = new URLSearchParams(window.location.search);
-      return params.get('share') || localStorage.getItem('elec_app_share_token') || null;
+      return params.get('share') ||
+        localStorage.getItem('elec_app_share_token') ||
+        sessionStorage.getItem('elec_app_share_token') ||
+        null;
     } catch (e) {
       return null;
     }
   }
 
-  function saveShareToken(token) {
+  function saveShareToken(token, remember) {
     state.shareToken = token;
     try {
-      if (token) localStorage.setItem('elec_app_share_token', token);
+      if (token) {
+        if (remember === false) {
+          sessionStorage.setItem('elec_app_share_token', token);
+          localStorage.removeItem('elec_app_share_token');
+        } else {
+          localStorage.setItem('elec_app_share_token', token);
+          sessionStorage.removeItem('elec_app_share_token');
+        }
+      } else {
+        localStorage.removeItem('elec_app_share_token');
+        sessionStorage.removeItem('elec_app_share_token');
+      }
       var url = new URL(window.location.href);
       if (token) url.searchParams.set('share', token);
       else url.searchParams.delete('share');
       window.history.replaceState({}, '', url.toString());
     } catch (e) {}
+  }
+
+  function clearSessionAndLock() {
+    saveShareToken(null);
+    state.household = null;
+    state.elecRecords = [];
+    state.gasRecords = [];
+    state.demoMode = false;
+    var modal = $('settingsModal');
+    if (modal) modal.classList.remove('open');
+    var pw = $('lockPasswordInput');
+    if (pw) pw.value = '';
+    showLockScreen('');
   }
 
   function initSupabaseClient(token) {
@@ -479,6 +530,7 @@
       { id: 'd-g-4', date: '2026-12-18', usage_kwh: null, usage_m3: 3.5, meter_reading_m3: 412.5, total_cost_pence: 310, standing_charge_pence: 0, note: SMART_NOTE, source: 'manual' }
     ];
     setBanner('示範模式：現時顯示本地假數據，絕對唔會寫入 Supabase。', 'demo', true);
+    showAppShell();
     renderAll();
   }
 
@@ -493,31 +545,20 @@
     try {
       var token = getShareTokenFromUrl();
       state.client = initSupabaseClient(token);
-      if (!state.client) return;
+      if (!state.client) {
+        showLockScreen('未能載入 Supabase SDK，請檢查網絡連線。');
+        return;
+      }
 
       if (!token) {
-        var created = await state.client.rpc('create_household', { p_name: '我嘅屋企' });
-        if (created.error) {
-          setBanner('未能連接 Supabase 資料表（請先於 Supabase SQL Editor 執行 migration SQL）。可撳右上角設定試用示範模式。', 'error', false);
-          renderAll();
-          return;
-        }
-        var data = created.data;
-        state.household = data.household;
-        state.settings = Object.assign({}, DEFAULT_SETTINGS, data.settings || {});
-        saveShareToken(data.household.share_token);
-        state.client = initSupabaseClient(data.household.share_token);
-        state.elecRecords = [];
-        state.gasRecords = [];
-        setBanner('', '', false);
-        renderAll();
+        showLockScreen('');
         return;
       }
 
       var res = await state.client.rpc('get_household_data', { p_share_token: token });
       if (res.error) {
-        setBanner('分享連結無效或 Supabase 尚未套用 schema。可於設定切換示範模式。', 'error', false);
-        renderAll();
+        saveShareToken(null);
+        showLockScreen('登入已過期或分享連結無效，請重新輸入密碼。');
         return;
       }
       state.shareToken = token;
@@ -526,10 +567,10 @@
       state.elecRecords = res.data.electricity_records || [];
       state.gasRecords = res.data.gas_records || [];
       setBanner('', '', false);
+      showAppShell();
       renderAll();
     } catch (e) {
-      setBanner('連線錯誤：' + (e.message || e), 'error', false);
-      renderAll();
+      showLockScreen('連線錯誤：' + (e.message || e));
     }
   }
 
@@ -1216,6 +1257,53 @@
   function bindEvents() {
     $('elecDate').value = getLondonToday();
     $('gasDate').value = getLondonToday();
+
+    // Password-only lock screen events
+    if ($('btnTogglePassword')) {
+      $('btnTogglePassword').addEventListener('click', function () {
+        var inp = $('lockPasswordInput');
+        if (!inp) return;
+        inp.type = inp.type === 'password' ? 'text' : 'password';
+      });
+    }
+
+    if ($('lockForm')) {
+      $('lockForm').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        var inp = $('lockPasswordInput');
+        var btn = $('btnUnlock');
+        var remember = $('lockRemember') ? $('lockRemember').checked : true;
+        var pw = inp ? inp.value : '';
+        if (!pw) {
+          showLockScreen('請輸入密碼');
+          return;
+        }
+        btn.disabled = true;
+        btn.textContent = '解鎖緊...';
+        try {
+          if (!state.client) state.client = initSupabaseClient(null);
+          if (!state.client) throw new Error('未能初始化 Supabase 用戶端');
+          var res = await state.client.rpc('unlock_with_password', { p_password: pw });
+          if (res.error || !res.data || !res.data.share_token) {
+            showLockScreen('密碼錯誤，請再試一次');
+            return;
+          }
+          saveShareToken(res.data.share_token, remember);
+          state.client = initSupabaseClient(res.data.share_token);
+          if (inp) inp.value = '';
+          await bootstrapRemote();
+        } catch (err) {
+          showLockScreen('密碼錯誤，請再試一次');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '解鎖';
+        }
+      });
+    }
+
+    if ($('btnLockLogout')) {
+      $('btnLockLogout').addEventListener('click', clearSessionAndLock);
+    }
 
     document.querySelectorAll('.tab-btn').forEach(function (btn) {
       btn.addEventListener('click', function () {
