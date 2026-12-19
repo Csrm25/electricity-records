@@ -1284,7 +1284,16 @@
           if (!state.client) state.client = initSupabaseClient(null);
           if (!state.client) throw new Error('未能初始化 Supabase 用戶端');
           var res = await state.client.rpc('unlock_with_password', { p_password: pw });
-          if (res.error || !res.data || !res.data.share_token) {
+          if (res.error) {
+            var emsg = res.error.message || '';
+            if (emsg.indexOf('INVALID_PASSWORD') !== -1) {
+              showLockScreen('密碼錯誤，請再試一次');
+            } else {
+              showLockScreen('解鎖錯誤：' + emsg + (res.error.code ? ' (' + res.error.code + ')' : ''));
+            }
+            return;
+          }
+          if (!res.data || !res.data.share_token) {
             showLockScreen('密碼錯誤，請再試一次');
             return;
           }
@@ -1293,7 +1302,7 @@
           if (inp) inp.value = '';
           await bootstrapRemote();
         } catch (err) {
-          showLockScreen('密碼錯誤，請再試一次');
+          showLockScreen('解鎖錯誤：' + (err && err.message ? err.message : String(err)));
         } finally {
           btn.disabled = false;
           btn.textContent = '解鎖';
