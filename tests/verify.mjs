@@ -115,4 +115,17 @@ test('Note 300-char cap and byte size formatting', () => {
   assert.equal(core.formatBytes(165 * 1024), '165 KB');
 });
 
+// 6. BOM + whitespace + £ sign CSV import
+test('CSV parsing with UTF-8 BOM, whitespace, and £ signs', () => {
+  const csvWithBom = '\uFEFFPeriod, Electricity Cost (£), Electricity Consumption (kwh), Gas Cost (£), Gas Consumption (kwh)\r\n' +
+    '  9 September 2026 , £3.02 , 9.0 , £1.50 , 15.0 \r\n' +
+    '2026-10-25, £3.45 , 10.0 , , \r\n';
+  const parsed = core.parseCsvText(csvWithBom, '2026-10-22', core.DEFAULT_SETTINGS);
+  assert.equal(parsed.errors.length, 0);
+  assert.equal(parsed.elec.length, 2);
+  assert.equal(parsed.gas.length, 1);
+  assert.equal(parsed.elec[0].total_cost_pence, 302);
+  assert.equal(parsed.elec[1].total_cost_pence, 345);
+});
+
 console.log(`\nAll ${passed} tests passed.`);

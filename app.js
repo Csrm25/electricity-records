@@ -169,7 +169,7 @@
 
   function parseCsvText(csvText, smartMeterStartDate, settings) {
     var start = smartMeterStartDate || '2026-10-22';
-    var lines = String(csvText || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').filter(function (l) {
+    var lines = String(csvText || '').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n').filter(function (l) {
       return l.trim().length > 0;
     });
     if (lines.length < 2) return { elec: [], gas: [], errors: ['CSV 內容太短，搵唔到數據行。'] };
@@ -1378,12 +1378,19 @@
       reader.onload = function () {
         var parsed = parseCsvText(reader.result, state.settings.smart_meter_start_date, state.settings);
         state.pendingCsv = parsed;
+        var errBox = $('csvErrorMsg');
+        if (errBox) { errBox.textContent = ''; errBox.classList.add('hidden'); }
+        var confirmBtn = $('btnConfirmCsvImport');
+        if (confirmBtn) { confirmBtn.disabled = false; confirmBtn.textContent = '確認匯入'; }
         var conflicts = parsed.elec.filter(function (x) { return state.elecRecords.some(function (r) { return r.date === x.date; }); }).length +
                         parsed.gas.filter(function (x) { return state.gasRecords.some(function (r) { return r.date === x.date; }); }).length;
+        var allDates = parsed.elec.concat(parsed.gas).map(function (x) { return x.date; }).sort();
+        var rangeText = allDates.length ? (allDates[0] + ' 至 ' + allDates[allDates.length - 1]) : '無';
         $('csvPreviewBody').innerHTML =
+          '<p>日期範圍：<strong>' + rangeText + '</strong></p>' +
           '<p>電費紀錄：<strong>' + parsed.elec.length + '</strong> 筆 · 煤氣紀錄：<strong>' + parsed.gas.length + '</strong> 筆</p>' +
           '<p>日期衝突：<strong>' + conflicts + '</strong> 筆</p>' +
-          (parsed.errors.length ? '<p style="color:#fecaca;">錯誤：' + escapeHtml(parsed.errors.join('；')) + '</p>' : '');
+          (parsed.errors.length ? '<p style="color:#fecaca;">格式提示：' + escapeHtml(parsed.errors.join('；')) + '</p>' : '');
         $('csvModal').classList.add('open');
       };
       reader.readAsText(file);
@@ -1391,34 +1398,103 @@
     });
 
     $('btnConfirmCsvImport').addEventListener('click', async function () {
-      if (!state.pendingCsv) return;
-      var mode = $('csvConflictMode').value;
-      var eRes = applyImportMerge(state.elecRecords, state.pendingCsv.elec, mode);
-      var gRes = applyImportMerge(state.gasRecords, state.pendingCsv.gas, mode);
-      state.elecRecords = eRes.records;
-      state.gasRecords = gRes.records;
-      if (!state.demoMode && state.shareToken) {
-        for (var i = 0; i < state.pendingCsv.elec.length; i++) {
-          var er = state.pendingCsv.elec[i];
-          await state.client.rpc('upsert_electricity_record', {
-            p_share_token: state.shareToken, p_date: er.date, p_usage_kwh: er.usage_kwh,
-            p_meter_reading_kwh: er.meter_reading_kwh, p_total_cost_pence: er.total_cost_pence,
-            p_standing_charge_pence: er.standing_charge_pence, p_note: er.note, p_source: 'csv'
-          });
+      var btn = $('btnConfirmCsvImport');
+      var errBox = $('csvErrorMsg');
+      function showCsvError(msg) {
+        if (errBox) {
+          errBox.textContent = '匯入失敗：' + msg;
+          errBox.classList.remove('hidden');
         }
-        for (var j = 0; j < state.pendingCsv.gas.length; j++) {
-          var gr = state.pendingCsv.gas[j];
-          await state.client.rpc('upsert_gas_record', {
-            p_share_token: state.shareToken, p_date: gr.date, p_usage_kwh: gr.usage_kwh,
-            p_usage_m3: null, p_meter_reading_m3: null, p_total_cost_pence: gr.total_cost_pence,
-            p_standing_charge_pence: gr.standing_charge_pence, p_note: gr.note, p_source: 'csv'
-          });
-        }
+        showToast('匯入失敗：' + msg);
       }
-      $('csvModal').classList.remove('open');
-      state.pendingCsv = null;
-      renderAll();
-      showToast('匯入完成：電 +' + eRes.added + ' / 煤 +' + gRes.added);
+      if (errBox) { errBox.textContent = ''; errBox.classList.add('hidden'); }
+      if (!state.pendingCsv || (!state.pendingCsv.elec.length && !state.pendingCsv.gas.length)) {
+        showCsvError('冇可匯入嘅有效紀錄');
+        return;
+      }
+
+      var mode = $('csvConflictMode').value;
+      var existingElecDates = {};
+      state.elecRecords.forEach(function (r) { existingElecDates[r.date] = true; });
+      var existingGasDates = {};
+      state.gasRecords.forEach(function (r) { existingGasDates[r.date] = true; });
+
+      var elecToSend = state.pendingCsv.elec.filter(function (er) {
+        return mode === 'overwrite' || !existingElecDates[er.date];
+      });
+      var gasToSend = state.pendingCsv.gas.filter(function (gr) {
+        return mode === 'overwrite' || !existingGasDates[gr.date];
+      });
+
+      btn.disabled = true;
+      btn.textContent = '匯入緊...';
+      try {
+        // Auto-bootstrap household if not in demo mode and shareToken missing
+        if (!state.demoMode && !state.shareToken) {
+          if (!state.client) state.client = initSupabaseClient(null);
+          if (!state.client) throw new Error('未能初始化 Supabase 用戶端');
+          var created = await state.client.rpc('create_household', { p_name: '我嘅屋企' });
+          if (created.error) throw new Error(created.error.message || '建立家庭空間失敗');
+          state.household = created.data.household;
+          state.settings = Object.assign({}, DEFAULT_SETTINGS, created.data.settings || {});
+          saveShareToken(created.data.household.share_token);
+          state.client = initSupabaseClient(created.data.household.share_token);
+        }
+
+        if (!state.demoMode && state.shareToken) {
+          var savedElec = [];
+          for (var i = 0; i < elecToSend.length; i++) {
+            var er = elecToSend[i];
+            var erRes = await state.client.rpc('upsert_electricity_record', {
+              p_share_token: state.shareToken,
+              p_date: er.date,
+              p_usage_kwh: er.usage_kwh,
+              p_meter_reading_kwh: er.meter_reading_kwh,
+              p_total_cost_pence: er.total_cost_pence,
+              p_standing_charge_pence: er.standing_charge_pence,
+              p_note: sanitizeNote(er.note),
+              p_source: 'csv'
+            });
+            if (erRes.error) throw new Error('電費 ' + er.date + '：' + erRes.error.message);
+            savedElec.push(erRes.data);
+          }
+
+          var savedGas = [];
+          for (var j = 0; j < gasToSend.length; j++) {
+            var gr = gasToSend[j];
+            var grRes = await state.client.rpc('upsert_gas_record', {
+              p_share_token: state.shareToken,
+              p_date: gr.date,
+              p_usage_kwh: gr.usage_kwh,
+              p_usage_m3: null,
+              p_meter_reading_m3: null,
+              p_total_cost_pence: gr.total_cost_pence,
+              p_standing_charge_pence: gr.standing_charge_pence,
+              p_note: sanitizeNote(gr.note),
+              p_source: 'csv'
+            });
+            if (grRes.error) throw new Error('煤氣 ' + gr.date + '：' + grRes.error.message);
+            savedGas.push(grRes.data);
+          }
+
+          state.elecRecords = applyImportMerge(state.elecRecords, savedElec, 'overwrite').records;
+          state.gasRecords = applyImportMerge(state.gasRecords, savedGas, 'overwrite').records;
+        } else {
+          state.elecRecords = applyImportMerge(state.elecRecords, state.pendingCsv.elec, mode).records;
+          state.gasRecords = applyImportMerge(state.gasRecords, state.pendingCsv.gas, mode).records;
+        }
+
+        var summaryMsg = '匯入完成：電 ' + elecToSend.length + ' 筆 / 煤 ' + gasToSend.length + ' 筆';
+        $('csvModal').classList.remove('open');
+        state.pendingCsv = null;
+        renderAll();
+        showToast(summaryMsg);
+      } catch (err) {
+        showCsvError(err && err.message ? err.message : String(err));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '確認匯入';
+      }
     });
 
     // Client-side JPEG compression (max 1280px longest edge, quality 0.72, strips EXIF/GPS)
